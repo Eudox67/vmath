@@ -100,6 +100,10 @@
         <UnitName Value="ASMVecDistx64"/>
       </Item>
       <Item>
+        <Filename Value="src/AVX512MatrixTranscendentalOperationsx64.pas"/>
+        <UnitName Value="AVX512MatrixTranscendentalOperationsx64"/>
+      </Item>
+      <Item>
         <Filename Value="src/AVXChaChax64.pas"/>
         <UnitName Value="AVXChaChax64"/>
       </Item>
@@ -158,6 +162,10 @@
       <Item>
         <Filename Value="src/AVXMatrixSumOperationsx64.pas"/>
         <UnitName Value="AVXMatrixSumOperationsx64"/>
+      </Item>
+      <Item>
+        <Filename Value="src/AVXMatrixTranscendentalOperationsx64.pas"/>
+        <UnitName Value="AVXMatrixTranscendentalOperationsx64"/>
       </Item>
       <Item>
         <Filename Value="src/AVXMatrixTransposeOperationsx64.pas"/>

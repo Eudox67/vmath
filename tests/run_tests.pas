@@ -37,7 +37,8 @@ uses
   TestPersistence,
   TestMatrixLifecycle,
   TestComplexOps,
-  TestAlgorithms;
+  TestAlgorithms,
+  TestTranscendental;
 
 var
   ARunner : TTestRunner;

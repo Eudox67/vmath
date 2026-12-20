@@ -202,6 +202,61 @@ procedure MatrixAbs(Dest : PDouble; const LineWidth, Width, Height : NativeInt);
 procedure MatrixSQRT(Dest : PDouble; const LineWidth, Width, Height : NativeInt);
 
 // ###########################################
+// #### Element-wise transcendentals (in place)
+// ###########################################
+// MatrixLn is the natural logarithm; MatrixLog is its alias (C's log).
+procedure MatrixSin(Dest : PDouble; const LineWidth, Width, Height : NativeInt);
+procedure MatrixCos(Dest : PDouble; const LineWidth, Width, Height : NativeInt);
+procedure MatrixExp(Dest : PDouble; const LineWidth, Width, Height : NativeInt);
+procedure MatrixLn(Dest : PDouble; const LineWidth, Width, Height : NativeInt);
+procedure MatrixLog(Dest : PDouble; const LineWidth, Width, Height : NativeInt);
+procedure MatrixLog2(Dest : PDouble; const LineWidth, Width, Height : NativeInt);
+procedure MatrixLog10(Dest : PDouble; const LineWidth, Width, Height : NativeInt);
+procedure MatrixTanh(Dest : PDouble; const LineWidth, Width, Height : NativeInt);
+procedure MatrixAtan(Dest : PDouble; const LineWidth, Width, Height : NativeInt);
+// Both destinations hold the argument on entry and receive sin/cos of it.
+procedure MatrixSinCos(SinDest, CosDest : PDouble; const LineWidth, Width, Height : NativeInt);
+// atan2(Y, X); Dest may alias Y or X.
+procedure MatrixAtan2(Dest : PDouble; DestLineWidth : NativeInt;
+                      Y : PDouble; YLineWidth : NativeInt;
+                      X : PDouble; XLineWidth : NativeInt;
+                      Width, Height : NativeInt);
+procedure MatrixExp2(Dest : PDouble; const LineWidth, Width, Height : NativeInt);
+procedure MatrixExpm1(Dest : PDouble; const LineWidth, Width, Height : NativeInt);
+procedure MatrixLog1p(Dest : PDouble; const LineWidth, Width, Height : NativeInt);
+procedure MatrixTan(Dest : PDouble; const LineWidth, Width, Height : NativeInt);
+procedure MatrixAsin(Dest : PDouble; const LineWidth, Width, Height : NativeInt);
+procedure MatrixAcos(Dest : PDouble; const LineWidth, Width, Height : NativeInt);
+procedure MatrixSinh(Dest : PDouble; const LineWidth, Width, Height : NativeInt);
+procedure MatrixCosh(Dest : PDouble; const LineWidth, Width, Height : NativeInt);
+procedure MatrixAsinh(Dest : PDouble; const LineWidth, Width, Height : NativeInt);
+procedure MatrixAcosh(Dest : PDouble; const LineWidth, Width, Height : NativeInt);
+procedure MatrixAtanh(Dest : PDouble; const LineWidth, Width, Height : NativeInt);
+procedure MatrixCbrt(Dest : PDouble; const LineWidth, Width, Height : NativeInt);
+
+// Out-of-place variants (Src is not modified; Dest and Src may have
+// different byte line widths). Implemented for the direct kernels and the
+// fused element-wise kernels so callers with separate buffers avoid an
+// intermediate copy pass.
+procedure MatrixExpTo(Dest : PDouble; const DestLineWidth : NativeInt; Src : PDouble; const SrcLineWidth : NativeInt; Width, Height : NativeInt);
+procedure MatrixLnTo(Dest : PDouble; const DestLineWidth : NativeInt; Src : PDouble; const SrcLineWidth : NativeInt; Width, Height : NativeInt);
+procedure MatrixLogTo(Dest : PDouble; const DestLineWidth : NativeInt; Src : PDouble; const SrcLineWidth : NativeInt; Width, Height : NativeInt);
+procedure MatrixLog2To(Dest : PDouble; const DestLineWidth : NativeInt; Src : PDouble; const SrcLineWidth : NativeInt; Width, Height : NativeInt);
+procedure MatrixLog10To(Dest : PDouble; const DestLineWidth : NativeInt; Src : PDouble; const SrcLineWidth : NativeInt; Width, Height : NativeInt);
+procedure MatrixSinTo(Dest : PDouble; const DestLineWidth : NativeInt; Src : PDouble; const SrcLineWidth : NativeInt; Width, Height : NativeInt);
+procedure MatrixCosTo(Dest : PDouble; const DestLineWidth : NativeInt; Src : PDouble; const SrcLineWidth : NativeInt; Width, Height : NativeInt);
+procedure MatrixTanTo(Dest : PDouble; const DestLineWidth : NativeInt; Src : PDouble; const SrcLineWidth : NativeInt; Width, Height : NativeInt);
+procedure MatrixAtanTo(Dest : PDouble; const DestLineWidth : NativeInt; Src : PDouble; const SrcLineWidth : NativeInt; Width, Height : NativeInt);
+procedure MatrixExpm1To(Dest : PDouble; const DestLineWidth : NativeInt; Src : PDouble; const SrcLineWidth : NativeInt; Width, Height : NativeInt);
+procedure MatrixLog1pTo(Dest : PDouble; const DestLineWidth : NativeInt; Src : PDouble; const SrcLineWidth : NativeInt; Width, Height : NativeInt);
+procedure MatrixTanhTo(Dest : PDouble; const DestLineWidth : NativeInt; Src : PDouble; const SrcLineWidth : NativeInt; Width, Height : NativeInt);
+procedure MatrixSinhTo(Dest : PDouble; const DestLineWidth : NativeInt; Src : PDouble; const SrcLineWidth : NativeInt; Width, Height : NativeInt);
+procedure MatrixCoshTo(Dest : PDouble; const DestLineWidth : NativeInt; Src : PDouble; const SrcLineWidth : NativeInt; Width, Height : NativeInt);
+procedure MatrixAsinhTo(Dest : PDouble; const DestLineWidth : NativeInt; Src : PDouble; const SrcLineWidth : NativeInt; Width, Height : NativeInt);
+procedure MatrixAcoshTo(Dest : PDouble; const DestLineWidth : NativeInt; Src : PDouble; const SrcLineWidth : NativeInt; Width, Height : NativeInt);
+procedure MatrixAtanhTo(Dest : PDouble; const DestLineWidth : NativeInt; Src : PDouble; const SrcLineWidth : NativeInt; Width, Height : NativeInt);
+
+// ###########################################
 // #### Matrix transposition
 // ###########################################
 
@@ -334,9 +389,10 @@ procedure MatrixConvolve(dest : PDouble; const LineWidthDest : NativeInt; A, B :
 procedure VecConvolveRevB( dest : PDouble; A, B : PDouble; aLen, bLen : NativeInt );
 
 type
-  TCPUInstrType = (itFPU, itSSE, itAVX, itFMA);
+  TCPUInstrType = (itFPU, itSSE, itAVX, itFMA, itAVX512);
 
 procedure InitMathFunctions(instrType : TCPUInstrType; useStrassenMult : boolean);
+
 procedure InitSSEOptFunctions(instrType : TCPUInstrType);
 function GetCurCPUInstrType : TCPUInstrType;
 
@@ -391,6 +447,9 @@ type
   TMemInitFunc = procedure(A : PDouble; NumBytes : NativeInt; Value : double);
   TVecConvolve = procedure (dest : PDouble; A, B : PDouble; aLen, bLen : NativeInt);
   TMatrixDistVecFunc = procedure(dist : PDouble; LineWidthDist : NativeInt; X, Y : PDouble; xLen, yLen : NativeInt);
+  TTrigRowProc = procedure(Dest, Src : PDouble; Width : NativeInt);
+  TTrigSinCosRowProc = procedure(SinDest, CosDest, Src : PDouble; Width : NativeInt);
+  TTrigAtan2RowProc = procedure(Dest, Y, X : PDouble; Width : NativeInt);
 
 
 implementation
@@ -402,6 +461,8 @@ implementation
 uses
      {$IFNDEF VMATH_NOASM}
      ASMMatrixOperations,
+     AVXMatrixTranscendentalOperationsx64,
+     AVX512MatrixTranscendentalOperationsx64,
      AVXMatrixOperations, ASMMatrixMultOperationsx64, AVXMatrixMultOperationsx64,
      AVXMatrixAddSubOperationsx64, AVXMoveOperationsx64,
      ASMMatrixRotationsx64, ASMMoveOperationsx64, ASMMatrixAddSubOperationsx64,
@@ -410,7 +471,7 @@ uses
      ASMVecConvolvex64, AVXVecConvolvex64, FMAVecConvolvex64, ASMVecDistx64,
      {$ENDIF}
      BlockedMult, BlockSizeSetup, SimpleMatrixOperations, CPUFeatures, MatrixRotations, Corr,
-     RandomEng, RollingMedMean;
+     RandomEng, RollingMedMean, Math;
 
 var multFunc : TMatrixMultFunc;
     blockedMultFunc : TMatrixBlockedMultfunc;
@@ -494,6 +555,20 @@ var multFunc : TMatrixMultFunc;
     vecConvolve : TVecConvolve;
     mtxSqrDist : TMatrixDistVecFunc;
     mtxAbsDist : TMatrixDistVecFunc;
+    expRowKernel : TTrigRowProc;
+    logRowKernel : TTrigRowProc;
+    atanRowKernel : TTrigRowProc;
+    sinCosRowKernel : TTrigSinCosRowProc;
+    tanRowKernel : TTrigRowProc;
+    tanhRowKernel : TTrigRowProc;
+    sinhCoshRowKernel : TTrigSinCosRowProc;
+    expm1RowKernel : TTrigRowProc;
+    log1pRowKernel : TTrigRowProc;
+    atanhRowKernel : TTrigRowProc;
+    asinhRowKernel : TTrigRowProc;
+    acoshRowKernel : TTrigRowProc;
+    atan2RowKernel : TTrigAtan2RowProc;
+    trigLane : NativeInt;
 
  // current initialization
 var curUsedCPUInstrSet : TCPUInstrType;
@@ -1736,6 +1811,861 @@ end;
 
 {$ENDIF}
 
+// ###########################################################################
+// #### Element-wise transcendentals (double precision)
+// ###########################################################################
+//
+// The direct kernels (exp, log, sin/cos, atan) are hand-written AVX2/AVX-512
+// row routines selected by InitMathFunctions; the SSE/FPU tiers and the
+// column tails use the scalar reference below. The remaining functions are
+// composed from those kernels plus the existing SIMD add/mul/div/sqrt/abs
+// operations, with a scalar correction for small arguments where cancellation
+// would otherwise limit accuracy. All entry points mask the floating point
+// exceptions for the duration of the operation, so special values follow
+// IEEE/C semantics instead of raising FPC runtime exceptions.
+
+{$IFDEF UNIX}
+function VMathCSin(x : double) : double; cdecl; external 'm' name 'sin';
+function VMathCCos(x : double) : double; cdecl; external 'm' name 'cos';
+{$ENDIF}
+
+const
+  QuietFPUMask = [exInvalidOp, exDenormalized, exZeroDivide, exOverflow,
+    exUnderflow, exPrecision];
+
+// FPC's x87 Math.Sin/Cos return the argument unchanged once |x| reaches the
+// 2^63 range (x87 fsin range reduction limit), so the scalar fallback for the
+// wide-angle path uses libm's full Payne-Hanek reduction on Unix.
+function RefScalarSin(const v : double) : double;
+begin
+  if IsInfinite(v) then Result := NaN
+  {$IFDEF UNIX}
+  else Result := VMathCSin(v);
+  {$ELSE}
+  else Result := Sin(v);
+  {$ENDIF}
+end;
+
+function RefScalarCos(const v : double) : double;
+begin
+  if IsInfinite(v) then Result := NaN
+  {$IFDEF UNIX}
+  else Result := VMathCCos(v);
+  {$ELSE}
+  else Result := Cos(v);
+  {$ENDIF}
+end;
+
+function DoubleIsNaN(const v : double) : boolean;
+var
+  Bits : QWord;
+begin
+  Bits := PQWord(@v)^ and QWord($7FFFFFFFFFFFFFFF);
+  Result := Bits > QWord($7FF0000000000000);
+end;
+
+// 0=sqrt 1=abs 2=sin 3=cos 4=exp 5=ln 6=tanh 7=atan 8=exp2 9=expm1
+// 10=log1p 11=tan 12=asin 13=acos 14=sinh 15=cosh 16=asinh 17=acosh
+// 18=atanh 19=cbrt
+function RefDoubleScalarOp(const v : double; op : byte) : double;
+var
+  av, t : double;
+begin
+  if DoubleIsNaN(v) then
+  begin
+     Result := NaN;
+     exit;
+  end;
+
+  Result := 0;
+  case op of
+    0: begin
+         if v < 0 then Result := NaN
+         else Result := Sqrt(v);
+       end;
+    1: Result := Abs(v);
+    2: Result := RefScalarSin(v);
+    3: Result := RefScalarCos(v);
+    4: begin
+         if v >= cDExpOver then Result := Infinity
+         else if v <= cDExpUnder then Result := 0
+         else Result := Exp(v);
+       end;
+    5: begin
+         if v > 0 then
+         begin
+            if IsInfinite(v) then Result := Infinity
+            else Result := Ln(v);
+         end
+         else if v = 0 then Result := NegInfinity
+         else Result := NaN;
+       end;
+    6: begin
+         av := Abs(v);
+         if av > 20.0 then t := 1.0
+         else t := 1.0 - 2.0 / (Exp(2.0 * av) + 1.0);
+         if v < 0 then t := -t;
+         Result := t;
+       end;
+    7: Result := ArcTan(v);
+    8: begin
+         if v * cDLn2 >= cDExpOver then Result := Infinity
+         else if v * cDLn2 <= cDExpUnder then Result := 0
+         else Result := Exp(v * cDLn2);
+       end;
+    9: begin
+         if v >= cDExpOver then Result := Infinity
+         else if v <= cDExpUnder then Result := -1.0
+         else Result := ExpM1(v);
+       end;
+    10: begin
+          if IsInfinite(v) then
+          begin
+             if v > 0 then Result := Infinity else Result := NaN;
+          end
+          else if v = -1.0 then Result := NegInfinity
+          else if v < -1.0 then Result := NaN
+          else Result := LnXP1(v);
+        end;
+    11: begin
+          if IsInfinite(v) then Result := NaN
+          else Result := RefScalarSin(v) / RefScalarCos(v);
+        end;
+    12: begin
+          if (v < -1.0) or (v > 1.0) then Result := NaN
+          else if v = 1.0 then Result := cDPiOver2
+          else if v = -1.0 then Result := -cDPiOver2
+          else Result := ArcSin(v);
+        end;
+    13: begin
+          if (v < -1.0) or (v > 1.0) then Result := NaN
+          else if v = 1.0 then Result := 0.0
+          else if v = -1.0 then Result := cDPi
+          else Result := ArcCos(v);
+        end;
+    14: begin
+          if v > 709.78 then Result := Infinity
+          else if v < -709.78 then Result := -Infinity
+          else Result := Sinh(v);
+        end;
+    15: begin
+          av := Abs(v);
+          if av > 709.78 then Result := Infinity
+          else Result := Cosh(v);
+        end;
+    16: begin
+          if IsInfinite(v) then Result := v
+          else Result := ArcSinH(v);
+        end;
+    17: begin
+          if v < 1.0 then Result := NaN
+          else if v = 1.0 then Result := 0.0
+          else if IsInfinite(v) then Result := Infinity
+          else Result := ArcCosH(v);
+        end;
+    18: begin
+          if (v < -1.0) or (v > 1.0) then Result := NaN
+          else if v = 1.0 then Result := Infinity
+          else if v = -1.0 then Result := NegInfinity
+          else Result := ArcTanH(v);
+        end;
+    19: begin
+          if v = 0.0 then Result := v
+          else if IsInfinite(v) then Result := v
+          else if v < 0.0 then Result := -Exp(Ln(-v) / 3.0)
+          else Result := Exp(Ln(v) / 3.0);
+        end;
+  else
+    Result := NaN;
+  end;
+end;
+
+function RefDoubleAtan2(const y, x : double) : double;
+begin
+  if DoubleIsNaN(y) or DoubleIsNaN(x) then
+     Result := NaN
+  else
+     Result := ArcTan2(y, x);
+end;
+
+procedure RefDoubleUnary(Dest : PDouble; LineWidth, Width, Height : NativeInt; op : byte);
+var
+  x, y : NativeInt;
+  p : PDouble;
+begin
+  if (Width <= 0) or (Height <= 0) then exit;
+  for y := 0 to Height - 1 do
+  begin
+     p := PDouble(PByte(Dest) + NativeUInt(y) * NativeUInt(LineWidth));
+     for x := 0 to Width - 1 do
+        p[x] := RefDoubleScalarOp(p[x], op);
+  end;
+end;
+
+procedure UnaryRowKernelTo(Dest : PDouble; DestLineWidth : NativeInt;
+  Src : PDouble; SrcLineWidth : NativeInt;
+  Width, Height : NativeInt; op : byte; RowKernel : TTrigRowProc; Lane : NativeInt);
+var
+  x, y, bulk : NativeInt;
+  pd, ps : PDouble;
+  v : double;
+begin
+  if (Width <= 0) or (Height <= 0) then exit;
+  if (RowKernel = nil) or (Lane <= 0) then
+  begin
+     for y := 0 to Height - 1 do
+     begin
+        pd := PDouble(PByte(Dest) + NativeUInt(y) * NativeUInt(DestLineWidth));
+        ps := PDouble(PByte(Src) + NativeUInt(y) * NativeUInt(SrcLineWidth));
+        for x := 0 to Width - 1 do
+        begin
+           v := ps[x];
+           pd[x] := RefDoubleScalarOp(v, op);
+        end;
+     end;
+     exit;
+  end;
+  bulk := Width - (Width mod Lane);
+  for y := 0 to Height - 1 do
+  begin
+     pd := PDouble(PByte(Dest) + NativeUInt(y) * NativeUInt(DestLineWidth));
+     ps := PDouble(PByte(Src) + NativeUInt(y) * NativeUInt(SrcLineWidth));
+     if bulk > 0 then
+        RowKernel(pd, ps, bulk);
+     for x := bulk to Width - 1 do
+     begin
+        v := ps[x];
+        pd[x] := RefDoubleScalarOp(v, op);
+     end;
+  end;
+end;
+
+function AllocScratchMatrix(Width, Height : NativeInt;
+  out ScratchLW : NativeInt; out Base : Pointer) : PDouble;
+begin
+  ScratchLW := 0;
+  Base := nil;
+  Result := nil;
+  if (Width <= 0) or (Height <= 0) then exit;
+  Result := PDouble(MtxMallocAlign(Width, Height, ScratchLW, Base));
+end;
+
+function RowHasLargeSinArg(p : PDouble; width : NativeInt) : boolean;
+var
+  x : NativeInt;
+begin
+  Result := false;
+  for x := 0 to width - 1 do
+     if Abs(p[x]) > cDSinArgLimit then
+     begin
+        Result := true;
+        exit;
+     end;
+end;
+
+procedure MatrixSinTo(Dest : PDouble; const DestLineWidth : NativeInt;
+  Src : PDouble; const SrcLineWidth : NativeInt; Width, Height : NativeInt);
+var
+  OldMask : TFPUExceptionMask;
+  x, y, bulk, rowBulk : NativeInt;
+  pd, ps : PDouble;
+  v : double;
+begin
+  if (Width <= 0) or (Height <= 0) then exit;
+  OldMask := SetExceptionMask(QuietFPUMask);
+  try
+     bulk := 0;
+     if (sinCosRowKernel <> nil) and (trigLane > 0) then
+        bulk := Width - (Width mod trigLane);
+     for y := 0 to Height - 1 do
+     begin
+        pd := PDouble(PByte(Dest) + NativeUInt(y) * NativeUInt(DestLineWidth));
+        ps := PDouble(PByte(Src) + NativeUInt(y) * NativeUInt(SrcLineWidth));
+        rowBulk := bulk;
+        if (rowBulk > 0) and RowHasLargeSinArg(ps, Width) then
+           rowBulk := 0;
+        if rowBulk > 0 then
+           sinCosRowKernel(pd, nil, ps, rowBulk);
+        for x := rowBulk to Width - 1 do
+        begin
+           v := ps[x];
+           pd[x] := RefDoubleScalarOp(v, 2);
+        end;
+     end;
+  finally
+     SetExceptionMask(OldMask);
+  end;
+end;
+
+procedure MatrixSin(Dest : PDouble; const LineWidth, Width, Height : NativeInt);
+begin
+  MatrixSinTo(Dest, LineWidth, Dest, LineWidth, Width, Height);
+end;
+
+procedure MatrixCosTo(Dest : PDouble; const DestLineWidth : NativeInt;
+  Src : PDouble; const SrcLineWidth : NativeInt; Width, Height : NativeInt);
+var
+  OldMask : TFPUExceptionMask;
+  x, y, bulk, rowBulk : NativeInt;
+  pd, ps : PDouble;
+  v : double;
+begin
+  if (Width <= 0) or (Height <= 0) then exit;
+  OldMask := SetExceptionMask(QuietFPUMask);
+  try
+     bulk := 0;
+     if (sinCosRowKernel <> nil) and (trigLane > 0) then
+        bulk := Width - (Width mod trigLane);
+     for y := 0 to Height - 1 do
+     begin
+        pd := PDouble(PByte(Dest) + NativeUInt(y) * NativeUInt(DestLineWidth));
+        ps := PDouble(PByte(Src) + NativeUInt(y) * NativeUInt(SrcLineWidth));
+        rowBulk := bulk;
+        if (rowBulk > 0) and RowHasLargeSinArg(ps, Width) then
+           rowBulk := 0;
+        if rowBulk > 0 then
+           sinCosRowKernel(nil, pd, ps, rowBulk);
+        for x := rowBulk to Width - 1 do
+        begin
+           v := ps[x];
+           pd[x] := RefDoubleScalarOp(v, 3);
+        end;
+     end;
+  finally
+     SetExceptionMask(OldMask);
+  end;
+end;
+
+procedure MatrixCos(Dest : PDouble; const LineWidth, Width, Height : NativeInt);
+begin
+  MatrixCosTo(Dest, LineWidth, Dest, LineWidth, Width, Height);
+end;
+
+procedure MatrixSinCos(SinDest, CosDest : PDouble; const LineWidth, Width, Height : NativeInt);
+var
+  OldMask : TFPUExceptionMask;
+  x, y, bulk : NativeInt;
+  ps, pc : PDouble;
+  v : double;
+begin
+  if (Width <= 0) or (Height <= 0) then exit;
+  OldMask := SetExceptionMask(QuietFPUMask);
+  try
+     bulk := 0;
+     if (sinCosRowKernel <> nil) and (trigLane > 0) then
+        bulk := Width - (Width mod trigLane);
+     for y := 0 to Height - 1 do
+     begin
+        ps := PDouble(PByte(SinDest) + NativeUInt(y) * NativeUInt(LineWidth));
+        pc := PDouble(PByte(CosDest) + NativeUInt(y) * NativeUInt(LineWidth));
+        if (bulk > 0) and not RowHasLargeSinArg(ps, Width) then
+           sinCosRowKernel(ps, pc, ps, bulk)
+        else
+           bulk := 0;
+        for x := bulk to Width - 1 do
+        begin
+           v := ps[x];
+           ps[x] := RefDoubleScalarOp(v, 2);
+           pc[x] := RefDoubleScalarOp(v, 3);
+        end;
+        if sinCosRowKernel <> nil then
+           bulk := Width - (Width mod trigLane);
+     end;
+  finally
+     SetExceptionMask(OldMask);
+  end;
+end;
+
+procedure MatrixExpTo(Dest : PDouble; const DestLineWidth : NativeInt;
+  Src : PDouble; const SrcLineWidth : NativeInt; Width, Height : NativeInt);
+var
+  OldMask : TFPUExceptionMask;
+begin
+  if (Width <= 0) or (Height <= 0) then exit;
+  OldMask := SetExceptionMask(QuietFPUMask);
+  try
+     UnaryRowKernelTo(Dest, DestLineWidth, Src, SrcLineWidth, Width, Height, 4, expRowKernel, trigLane);
+  finally
+     SetExceptionMask(OldMask);
+  end;
+end;
+
+procedure MatrixExp(Dest : PDouble; const LineWidth, Width, Height : NativeInt);
+begin
+  MatrixExpTo(Dest, LineWidth, Dest, LineWidth, Width, Height);
+end;
+
+procedure MatrixLnTo(Dest : PDouble; const DestLineWidth : NativeInt;
+  Src : PDouble; const SrcLineWidth : NativeInt; Width, Height : NativeInt);
+var
+  OldMask : TFPUExceptionMask;
+begin
+  if (Width <= 0) or (Height <= 0) then exit;
+  OldMask := SetExceptionMask(QuietFPUMask);
+  try
+     UnaryRowKernelTo(Dest, DestLineWidth, Src, SrcLineWidth, Width, Height, 5, logRowKernel, trigLane);
+  finally
+     SetExceptionMask(OldMask);
+  end;
+end;
+
+procedure MatrixLn(Dest : PDouble; const LineWidth, Width, Height : NativeInt);
+begin
+  MatrixLnTo(Dest, LineWidth, Dest, LineWidth, Width, Height);
+end;
+
+procedure MatrixLogTo(Dest : PDouble; const DestLineWidth : NativeInt;
+  Src : PDouble; const SrcLineWidth : NativeInt; Width, Height : NativeInt);
+begin
+  MatrixLnTo(Dest, DestLineWidth, Src, SrcLineWidth, Width, Height);
+end;
+
+procedure MatrixLog(Dest : PDouble; const LineWidth, Width, Height : NativeInt);
+begin
+  MatrixLnTo(Dest, LineWidth, Dest, LineWidth, Width, Height);
+end;
+
+procedure MatrixLog2To(Dest : PDouble; const DestLineWidth : NativeInt;
+  Src : PDouble; const SrcLineWidth : NativeInt; Width, Height : NativeInt);
+var
+  OldMask : TFPUExceptionMask;
+begin
+  if (Width <= 0) or (Height <= 0) then exit;
+  OldMask := SetExceptionMask(QuietFPUMask);
+  try
+     MatrixLnTo(Dest, DestLineWidth, Src, SrcLineWidth, Width, Height);
+     MatrixScaleAndAdd(Dest, DestLineWidth, Width, Height, 0.0, cDInvLn2);
+  finally
+     SetExceptionMask(OldMask);
+  end;
+end;
+
+procedure MatrixLog2(Dest : PDouble; const LineWidth, Width, Height : NativeInt);
+begin
+  MatrixLog2To(Dest, LineWidth, Dest, LineWidth, Width, Height);
+end;
+
+procedure MatrixLog10To(Dest : PDouble; const DestLineWidth : NativeInt;
+  Src : PDouble; const SrcLineWidth : NativeInt; Width, Height : NativeInt);
+var
+  OldMask : TFPUExceptionMask;
+begin
+  if (Width <= 0) or (Height <= 0) then exit;
+  OldMask := SetExceptionMask(QuietFPUMask);
+  try
+     MatrixLnTo(Dest, DestLineWidth, Src, SrcLineWidth, Width, Height);
+     MatrixScaleAndAdd(Dest, DestLineWidth, Width, Height, 0.0, cDInvLn10);
+  finally
+     SetExceptionMask(OldMask);
+  end;
+end;
+
+procedure MatrixLog10(Dest : PDouble; const LineWidth, Width, Height : NativeInt);
+begin
+  MatrixLog10To(Dest, LineWidth, Dest, LineWidth, Width, Height);
+end;
+
+procedure MatrixAtanTo(Dest : PDouble; const DestLineWidth : NativeInt;
+  Src : PDouble; const SrcLineWidth : NativeInt; Width, Height : NativeInt);
+var
+  OldMask : TFPUExceptionMask;
+begin
+  if (Width <= 0) or (Height <= 0) then exit;
+  OldMask := SetExceptionMask(QuietFPUMask);
+  try
+     UnaryRowKernelTo(Dest, DestLineWidth, Src, SrcLineWidth, Width, Height, 7, atanRowKernel, trigLane);
+  finally
+     SetExceptionMask(OldMask);
+  end;
+end;
+
+procedure MatrixAtan(Dest : PDouble; const LineWidth, Width, Height : NativeInt);
+begin
+  MatrixAtanTo(Dest, LineWidth, Dest, LineWidth, Width, Height);
+end;
+
+procedure MatrixAtan2(Dest : PDouble; DestLineWidth : NativeInt;
+                      Y : PDouble; YLineWidth : NativeInt;
+                      X : PDouble; XLineWidth : NativeInt;
+                      Width, Height : NativeInt);
+var
+  OldMask : TFPUExceptionMask;
+  row, col, bulk : NativeInt;
+  pd, py, px : PDouble;
+begin
+  if (Width <= 0) or (Height <= 0) then exit;
+  OldMask := SetExceptionMask(QuietFPUMask);
+  try
+     bulk := 0;
+     if (atan2RowKernel <> nil) and (trigLane > 0) then
+        bulk := Width - (Width mod trigLane);
+     pd := Dest;
+     py := Y;
+     px := X;
+     for row := 0 to Height - 1 do
+     begin
+        if bulk > 0 then
+           atan2RowKernel(pd, py, px, bulk);
+        for col := bulk to Width - 1 do
+           pd[col] := RefDoubleAtan2(py[col], px[col]);
+        pd := PDouble(PByte(pd) + NativeUInt(DestLineWidth));
+        py := PDouble(PByte(py) + NativeUInt(YLineWidth));
+        px := PDouble(PByte(px) + NativeUInt(XLineWidth));
+     end;
+  finally
+     SetExceptionMask(OldMask);
+  end;
+end;
+
+procedure MatrixExp2(Dest : PDouble; const LineWidth, Width, Height : NativeInt);
+var
+  OldMask : TFPUExceptionMask;
+begin
+  if (Width <= 0) or (Height <= 0) then exit;
+  OldMask := SetExceptionMask(QuietFPUMask);
+  try
+     MatrixScaleAndAdd(Dest, LineWidth, Width, Height, 0.0, cDLn2);
+     MatrixExp(Dest, LineWidth, Width, Height);
+  finally
+     SetExceptionMask(OldMask);
+  end;
+end;
+
+procedure MatrixExpm1To(Dest : PDouble; const DestLineWidth : NativeInt;
+  Src : PDouble; const SrcLineWidth : NativeInt; Width, Height : NativeInt);
+var
+  OldMask : TFPUExceptionMask;
+begin
+  if (Width <= 0) or (Height <= 0) then exit;
+  OldMask := SetExceptionMask(QuietFPUMask);
+  try
+     UnaryRowKernelTo(Dest, DestLineWidth, Src, SrcLineWidth, Width, Height, 9, expm1RowKernel, trigLane);
+  finally
+     SetExceptionMask(OldMask);
+  end;
+end;
+
+procedure MatrixExpm1(Dest : PDouble; const LineWidth, Width, Height : NativeInt);
+begin
+  MatrixExpm1To(Dest, LineWidth, Dest, LineWidth, Width, Height);
+end;
+
+procedure MatrixLog1pTo(Dest : PDouble; const DestLineWidth : NativeInt;
+  Src : PDouble; const SrcLineWidth : NativeInt; Width, Height : NativeInt);
+var
+  OldMask : TFPUExceptionMask;
+begin
+  if (Width <= 0) or (Height <= 0) then exit;
+  OldMask := SetExceptionMask(QuietFPUMask);
+  try
+     UnaryRowKernelTo(Dest, DestLineWidth, Src, SrcLineWidth, Width, Height, 10, log1pRowKernel, trigLane);
+  finally
+     SetExceptionMask(OldMask);
+  end;
+end;
+
+procedure MatrixLog1p(Dest : PDouble; const LineWidth, Width, Height : NativeInt);
+begin
+  MatrixLog1pTo(Dest, LineWidth, Dest, LineWidth, Width, Height);
+end;
+
+procedure MatrixTanTo(Dest : PDouble; const DestLineWidth : NativeInt;
+  Src : PDouble; const SrcLineWidth : NativeInt; Width, Height : NativeInt);
+var
+  OldMask : TFPUExceptionMask;
+  x, y, bulk, rowBulk : NativeInt;
+  pd, ps : PDouble;
+  v : double;
+begin
+  if (Width <= 0) or (Height <= 0) then exit;
+  OldMask := SetExceptionMask(QuietFPUMask);
+  try
+     bulk := 0;
+     if (tanRowKernel <> nil) and (trigLane > 0) then
+        bulk := Width - (Width mod trigLane);
+     for y := 0 to Height - 1 do
+     begin
+        pd := PDouble(PByte(Dest) + NativeUInt(y) * NativeUInt(DestLineWidth));
+        ps := PDouble(PByte(Src) + NativeUInt(y) * NativeUInt(SrcLineWidth));
+        rowBulk := bulk;
+        if (rowBulk > 0) and RowHasLargeSinArg(ps, Width) then
+           rowBulk := 0;
+        if rowBulk > 0 then
+           tanRowKernel(pd, ps, rowBulk);
+        for x := rowBulk to Width - 1 do
+        begin
+           v := ps[x];
+           pd[x] := RefDoubleScalarOp(v, 11);
+        end;
+     end;
+  finally
+     SetExceptionMask(OldMask);
+  end;
+end;
+
+procedure MatrixTan(Dest : PDouble; const LineWidth, Width, Height : NativeInt);
+begin
+  MatrixTanTo(Dest, LineWidth, Dest, LineWidth, Width, Height);
+end;
+
+procedure MatrixAsin(Dest : PDouble; const LineWidth, Width, Height : NativeInt);
+var
+  OldMask : TFPUExceptionMask;
+  Tmp : PDouble;
+  TmpLW : NativeInt;
+  Base : Pointer;
+begin
+  if (Width <= 0) or (Height <= 0) then exit;
+  OldMask := SetExceptionMask(QuietFPUMask);
+  Base := nil;
+  try
+     Tmp := AllocScratchMatrix(Width, Height, TmpLW, Base);
+     if Tmp = nil then
+     begin
+        RefDoubleUnary(Dest, LineWidth, Width, Height, 12);
+        exit;
+     end;
+     try
+        MatrixElemMult(Tmp, TmpLW, Dest, Dest, Width, Height, LineWidth, LineWidth);
+        MatrixScaleAndAdd(Tmp, TmpLW, Width, Height, 1.0, -1.0);
+        MatrixSQRT(Tmp, TmpLW, Width, Height);
+        MatrixAtan2(Dest, LineWidth, Dest, LineWidth, Tmp, TmpLW, Width, Height);
+     finally
+        FreeMem(Base);
+     end;
+  finally
+     SetExceptionMask(OldMask);
+  end;
+end;
+
+procedure MatrixAcos(Dest : PDouble; const LineWidth, Width, Height : NativeInt);
+var
+  OldMask : TFPUExceptionMask;
+  Tmp : PDouble;
+  TmpLW : NativeInt;
+  Base : Pointer;
+begin
+  if (Width <= 0) or (Height <= 0) then exit;
+  OldMask := SetExceptionMask(QuietFPUMask);
+  Base := nil;
+  try
+     Tmp := AllocScratchMatrix(Width, Height, TmpLW, Base);
+     if Tmp = nil then
+     begin
+        RefDoubleUnary(Dest, LineWidth, Width, Height, 13);
+        exit;
+     end;
+     try
+        MatrixCopy(Tmp, TmpLW, Dest, LineWidth, Width, Height);
+        MatrixElemMult(Dest, LineWidth, Dest, Dest, Width, Height, LineWidth, LineWidth);
+        MatrixScaleAndAdd(Dest, LineWidth, Width, Height, 1.0, -1.0);
+        MatrixSQRT(Dest, LineWidth, Width, Height);
+        MatrixAtan2(Dest, LineWidth, Dest, LineWidth, Tmp, TmpLW, Width, Height);
+     finally
+        FreeMem(Base);
+     end;
+  finally
+     SetExceptionMask(OldMask);
+  end;
+end;
+
+procedure MatrixSinhTo(Dest : PDouble; const DestLineWidth : NativeInt;
+  Src : PDouble; const SrcLineWidth : NativeInt; Width, Height : NativeInt);
+var
+  OldMask : TFPUExceptionMask;
+  x, y, bulk : NativeInt;
+  pd, ps : PDouble;
+  v : double;
+begin
+  if (Width <= 0) or (Height <= 0) then exit;
+  OldMask := SetExceptionMask(QuietFPUMask);
+  try
+     bulk := 0;
+     if (sinhCoshRowKernel <> nil) and (trigLane > 0) then
+        bulk := Width - (Width mod trigLane);
+     for y := 0 to Height - 1 do
+     begin
+        pd := PDouble(PByte(Dest) + NativeUInt(y) * NativeUInt(DestLineWidth));
+        ps := PDouble(PByte(Src) + NativeUInt(y) * NativeUInt(SrcLineWidth));
+        if bulk > 0 then
+           sinhCoshRowKernel(pd, nil, ps, bulk);
+        for x := bulk to Width - 1 do
+        begin
+           v := ps[x];
+           pd[x] := RefDoubleScalarOp(v, 14);
+        end;
+     end;
+  finally
+     SetExceptionMask(OldMask);
+  end;
+end;
+
+procedure MatrixSinh(Dest : PDouble; const LineWidth, Width, Height : NativeInt);
+begin
+  MatrixSinhTo(Dest, LineWidth, Dest, LineWidth, Width, Height);
+end;
+
+procedure MatrixCoshTo(Dest : PDouble; const DestLineWidth : NativeInt;
+  Src : PDouble; const SrcLineWidth : NativeInt; Width, Height : NativeInt);
+var
+  OldMask : TFPUExceptionMask;
+  x, y, bulk : NativeInt;
+  pd, ps : PDouble;
+  v : double;
+begin
+  if (Width <= 0) or (Height <= 0) then exit;
+  OldMask := SetExceptionMask(QuietFPUMask);
+  try
+     bulk := 0;
+     if (sinhCoshRowKernel <> nil) and (trigLane > 0) then
+        bulk := Width - (Width mod trigLane);
+     for y := 0 to Height - 1 do
+     begin
+        pd := PDouble(PByte(Dest) + NativeUInt(y) * NativeUInt(DestLineWidth));
+        ps := PDouble(PByte(Src) + NativeUInt(y) * NativeUInt(SrcLineWidth));
+        if bulk > 0 then
+           sinhCoshRowKernel(nil, pd, ps, bulk);
+        for x := bulk to Width - 1 do
+        begin
+           v := ps[x];
+           pd[x] := RefDoubleScalarOp(v, 15);
+        end;
+     end;
+  finally
+     SetExceptionMask(OldMask);
+  end;
+end;
+
+procedure MatrixCosh(Dest : PDouble; const LineWidth, Width, Height : NativeInt);
+begin
+  MatrixCoshTo(Dest, LineWidth, Dest, LineWidth, Width, Height);
+end;
+
+procedure MatrixTanhTo(Dest : PDouble; const DestLineWidth : NativeInt;
+  Src : PDouble; const SrcLineWidth : NativeInt; Width, Height : NativeInt);
+var
+  OldMask : TFPUExceptionMask;
+begin
+  if (Width <= 0) or (Height <= 0) then exit;
+  OldMask := SetExceptionMask(QuietFPUMask);
+  try
+     UnaryRowKernelTo(Dest, DestLineWidth, Src, SrcLineWidth, Width, Height, 6, tanhRowKernel, trigLane);
+  finally
+     SetExceptionMask(OldMask);
+  end;
+end;
+
+procedure MatrixTanh(Dest : PDouble; const LineWidth, Width, Height : NativeInt);
+begin
+  MatrixTanhTo(Dest, LineWidth, Dest, LineWidth, Width, Height);
+end;
+
+procedure MatrixAsinhTo(Dest : PDouble; const DestLineWidth : NativeInt;
+  Src : PDouble; const SrcLineWidth : NativeInt; Width, Height : NativeInt);
+var
+  OldMask : TFPUExceptionMask;
+begin
+  if (Width <= 0) or (Height <= 0) then exit;
+  OldMask := SetExceptionMask(QuietFPUMask);
+  try
+     UnaryRowKernelTo(Dest, DestLineWidth, Src, SrcLineWidth, Width, Height, 16, asinhRowKernel, trigLane);
+  finally
+     SetExceptionMask(OldMask);
+  end;
+end;
+
+procedure MatrixAsinh(Dest : PDouble; const LineWidth, Width, Height : NativeInt);
+begin
+  MatrixAsinhTo(Dest, LineWidth, Dest, LineWidth, Width, Height);
+end;
+
+procedure MatrixAcoshTo(Dest : PDouble; const DestLineWidth : NativeInt;
+  Src : PDouble; const SrcLineWidth : NativeInt; Width, Height : NativeInt);
+var
+  OldMask : TFPUExceptionMask;
+begin
+  if (Width <= 0) or (Height <= 0) then exit;
+  OldMask := SetExceptionMask(QuietFPUMask);
+  try
+     UnaryRowKernelTo(Dest, DestLineWidth, Src, SrcLineWidth, Width, Height, 17, acoshRowKernel, trigLane);
+  finally
+     SetExceptionMask(OldMask);
+  end;
+end;
+
+procedure MatrixAcosh(Dest : PDouble; const LineWidth, Width, Height : NativeInt);
+begin
+  MatrixAcoshTo(Dest, LineWidth, Dest, LineWidth, Width, Height);
+end;
+
+procedure MatrixAtanhTo(Dest : PDouble; const DestLineWidth : NativeInt;
+  Src : PDouble; const SrcLineWidth : NativeInt; Width, Height : NativeInt);
+var
+  OldMask : TFPUExceptionMask;
+begin
+  if (Width <= 0) or (Height <= 0) then exit;
+  OldMask := SetExceptionMask(QuietFPUMask);
+  try
+     UnaryRowKernelTo(Dest, DestLineWidth, Src, SrcLineWidth, Width, Height, 18, atanhRowKernel, trigLane);
+  finally
+     SetExceptionMask(OldMask);
+  end;
+end;
+
+procedure MatrixAtanh(Dest : PDouble; const LineWidth, Width, Height : NativeInt);
+begin
+  MatrixAtanhTo(Dest, LineWidth, Dest, LineWidth, Width, Height);
+end;
+
+procedure MatrixCbrt(Dest : PDouble; const LineWidth, Width, Height : NativeInt);
+var
+  OldMask : TFPUExceptionMask;
+  Orig : PDouble;
+  OrigLW : NativeInt;
+  Base : Pointer;
+  x, y : NativeInt;
+  pd, po : PDouble;
+  v : double;
+  Bits : QWord;
+begin
+  if (Width <= 0) or (Height <= 0) then exit;
+  OldMask := SetExceptionMask(QuietFPUMask);
+  Base := nil;
+  try
+     Orig := AllocScratchMatrix(Width, Height, OrigLW, Base);
+     if Orig = nil then
+     begin
+        RefDoubleUnary(Dest, LineWidth, Width, Height, 19);
+        exit;
+     end;
+     try
+        MatrixCopy(Orig, OrigLW, Dest, LineWidth, Width, Height);
+        MatrixAbs(Dest, LineWidth, Width, Height);
+        MatrixLog(Dest, LineWidth, Width, Height);
+        MatrixScaleAndAdd(Dest, LineWidth, Width, Height, 0.0, cDThird);
+        MatrixExp(Dest, LineWidth, Width, Height);
+        for y := 0 to Height - 1 do
+        begin
+           pd := PDouble(PByte(Dest) + NativeUInt(y) * NativeUInt(LineWidth));
+           po := PDouble(PByte(Orig) + NativeUInt(y) * NativeUInt(OrigLW));
+           for x := 0 to Width - 1 do
+           begin
+              v := po[x];
+              Bits := PQWord(@v)^;
+              if (Bits and QWord($7FFFFFFFFFFFFFFF)) = 0 then
+                 pd[x] := v
+              else if (Bits and QWord($8000000000000000)) <> 0 then
+                 pd[x] := -pd[x];
+           end;
+        end;
+     finally
+        FreeMem(Base);
+     end;
+  finally
+     SetExceptionMask(OldMask);
+  end;
+end;
+
 procedure InitSSEOptFunctions(instrType : TCPUInstrType);
 begin
      InitMathFunctions(instrType, curUsedStrassenMult);
@@ -1782,11 +2712,34 @@ var fpuCtrlWord : Word;
 begin
      // decrease instruction set until we find one suitable
      {$IFNDEF VMATH_NOASM}
+     if (instrType = itAVX512) and not IsAVX512FullPresent then
+     begin
+          if IsFMAPresent then
+             instrType := itFMA
+          else if IsAVXPresent then
+             instrType := itAVX
+          else
+             instrType := itSSE;
+     end;
      if (instrType = itFMA) and not IsFMAPresent then
         instrType := itAVX;
      if (instrType = itAVX) and not IsAVXPresent then
         instrType := itSSE;
      {$ENDIF}
+     expRowKernel := nil;
+     logRowKernel := nil;
+     atanRowKernel := nil;
+     sinCosRowKernel := nil;
+     atan2RowKernel := nil;
+     tanRowKernel := nil;
+     tanhRowKernel := nil;
+     sinhCoshRowKernel := nil;
+     expm1RowKernel := nil;
+     log1pRowKernel := nil;
+     atanhRowKernel := nil;
+     asinhRowKernel := nil;
+     acoshRowKernel := nil;
+     trigLane := 0;
 
      // generic functions that have no specialized implementation
      initfunc := @GenericMtxInit;
@@ -1835,7 +2788,7 @@ begin
      TRandomGenerator.cpuSet := TChaChaCPUInstrType.itSSE;
 
      // check features - IsAVXPresent actually checks for avx2
-     if (IsAVXPresent and (instrType = itAVX)) or (IsFMAPresent and (instrType = itFMA)) then
+     if (instrType = itAVX512) or (IsAVXPresent and (instrType = itAVX)) or (IsFMAPresent and (instrType = itFMA)) then
      begin
           curUsedCPUInstrSet := itAVX;
           if useStrassenMult
@@ -1902,7 +2855,7 @@ begin
 
           // ##############################################
           // #### override if fma is requested
-          if instrType = itFMA then
+          if (instrType = itFMA) or ((instrType = itAVX512) and IsFMAPresent) then
           begin
                multT2Func := @FMAMatrixMultTransposed;
                multTria2T1Func := @FMAMtxMultTria2T1;
@@ -1920,7 +2873,46 @@ begin
                else
                    multFunc := @FMAMatrixMult;
 
-               curUsedCPUInstrSet := itFMA;
+               if instrType = itAVX512 then
+                  curUsedCPUInstrSet := itAVX512
+               else
+                  curUsedCPUInstrSet := itFMA;
+          end;
+
+          if instrType = itAVX512 then
+          begin
+               curUsedCPUInstrSet := itAVX512;
+               expRowKernel := @AVX512MatrixExpRow;
+               logRowKernel := @AVX512MatrixLogRow;
+               atanRowKernel := @AVX512MatrixAtanRow;
+               sinCosRowKernel := @AVX512MatrixSinCosRow;
+               tanRowKernel := @AVX512MatrixTanRow;
+               tanhRowKernel := @AVX512MatrixTanhRow;
+               sinhCoshRowKernel := @AVX512MatrixSinhCoshRow;
+               expm1RowKernel := @AVX512MatrixExpm1Row;
+               log1pRowKernel := @AVX512MatrixLog1pRow;
+               atanhRowKernel := @AVX512MatrixAtanhRow;
+               asinhRowKernel := @AVX512MatrixAsinhRow;
+               acoshRowKernel := @AVX512MatrixAcoshRow;
+               atan2RowKernel := @AVX512MatrixAtan2Row;
+               trigLane := 8;
+          end
+          else
+          begin
+               expRowKernel := @AVXMatrixExpRow;
+               logRowKernel := @AVXMatrixLogRow;
+               atanRowKernel := @AVXMatrixAtanRow;
+               sinCosRowKernel := @AVXMatrixSinCosRow;
+               tanRowKernel := @AVXMatrixTanRow;
+               tanhRowKernel := @AVXMatrixTanhRow;
+               sinhCoshRowKernel := @AVXMatrixSinhCoshRow;
+               expm1RowKernel := @AVXMatrixExpm1Row;
+               log1pRowKernel := @AVXMatrixLog1pRow;
+               atanhRowKernel := @AVXMatrixAtanhRow;
+               asinhRowKernel := @AVXMatrixAsinhRow;
+               acoshRowKernel := @AVXMatrixAcoshRow;
+               atan2RowKernel := @AVXMatrixAtan2Row;
+               trigLane := 4;
           end;
      end
      else if IsSSE3Present and (instrType = itSSE) then
@@ -2067,7 +3059,7 @@ begin
 end;
 
 initialization
-  curUsedCPUInstrSet := itFMA;
+  curUsedCPUInstrSet := itAVX512;
   curUsedStrassenMult := False;
 
   InitMathFunctions(curUsedCPUInstrSet, curUsedStrassenMult);

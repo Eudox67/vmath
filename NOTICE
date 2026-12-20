@@ -24,3 +24,10 @@ LightStrings is not included in this repository: vmath only links the units
 tools/setup.sh installs them from a separate checkout.
 
 vmath is an independent project.
+
+The AVX2/AVX-512 double-precision transcendental kernels use the same
+Cephes/avx_mathfun-style range reductions and polynomial approach as the
+vsmath single-precision kernels:
+
+  Cephes Math Library, Stephen L. Moshier (public domain / BSD-style)
+  avx_mathfun.h / sse_mathfun.h, Julien Pommier and Giovanni Garberoglio (zlib)

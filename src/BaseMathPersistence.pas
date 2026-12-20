@@ -560,7 +560,9 @@ var
   idx : integer;
 begin
   // a property with an empty value (a matrix 'Name' is the empty string) has to
-  // stay visible, so the entry is written rather than deleted
+  // stay visible, so the entry is written rather than deleted. Keep using
+  // Items[]/AddPair here: TStrList.Values[Name] := '' now DELETES the entry
+  // (TStrings-compatible write semantics), which would hide empty values.
   idx := fLoadedProps.IndexOfName(Name);
   if idx >= 0 then
     fLoadedProps[idx] := Name + TStrList.NameValueSeparator + Value
@@ -603,7 +605,7 @@ end;
 function TBaseMathPersistence.PropGetAsString(const Name: String; const Default: String): String;
 begin
   if fLoadedProps.IndexOfName(Name) >= 0 then
-    Result := fLoadedProps.Values(Name)
+    Result := fLoadedProps.Values[Name]
   else
     Result := Default;
 end;

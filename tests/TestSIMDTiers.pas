@@ -78,8 +78,8 @@ end;
 
 procedure TSIMDTierTests.TearDown;
 begin
-  // leave the library in its start-up state: FMA where available, no Strassen
-  InitMathFunctions(itFMA, False);
+  // leave the library in its start-up state: best tier where available, no Strassen
+  InitMathFunctions(itAVX512, False);
 end;
 
 procedure TSIMDTierTests.CheckBinary(const name : string; op : TBinaryOp; kind : TRefKind;
@@ -304,6 +304,7 @@ begin
     itSSE: Result := 'SSE';
     itAVX: Result := 'AVX';
     itFMA: Result := 'FMA';
+    itAVX512: Result := 'AVX512';
   else
     Result := 'FPU';
   end;
@@ -352,7 +353,7 @@ begin
       baseAbs := a.Abs;
       baseTr := a.Transpose;
 
-      for t := itSSE to itFMA do
+      for t := itSSE to itAVX512 do
       begin
         InitMathFunctions(t, False);
         if GetCurCPUInstrType <> t then
@@ -403,7 +404,7 @@ begin
     try
       InitMathFunctions(itFPU, False);
       base := a.Mult(b);
-      for t := itSSE to itFMA do
+      for t := itSSE to itAVX512 do
       begin
         InitMathFunctions(t, False);
         if GetCurCPUInstrType <> t then
@@ -462,7 +463,7 @@ begin
       baseStd := a.Std(True);
       baseNorm := a.ElementwiseNorm2(True);
 
-      for t := itSSE to itFMA do
+      for t := itSSE to itAVX512 do
       begin
         InitMathFunctions(t, False);
         if GetCurCPUInstrType <> t then
@@ -592,7 +593,7 @@ begin
                  Ord(KernelCpuFlag('fma')), Ord(IsFMAPresent));
   end;
 
-  for tier := itFPU to itFMA do
+  for tier := itFPU to itAVX512 do
   begin
     InitMathFunctions(tier, False);
     applied := GetCurCPUInstrType;
@@ -606,6 +607,7 @@ begin
       itSSE: haveIt := IsSSE3Present;
       itAVX: haveIt := IsAVXPresent;
       itFMA: haveIt := IsFMAPresent;
+      itAVX512: haveIt := IsAVX512FullPresent;
     else
       haveIt := True;
     end;
@@ -619,14 +621,15 @@ begin
     // and the applied tier must be consistent with the detected features
     case applied of
       itFMA: AssertTrue('FMA tier without FMA support', IsFMAPresent);
+      itAVX512: AssertTrue('AVX512 tier without AVX512 support', IsAVX512FullPresent);
       itAVX: AssertTrue('AVX tier without AVX support', IsAVXPresent);
     end;
   end;
 
   // leave the library on its start-up tier
-  InitMathFunctions(itFMA, False);
+  InitMathFunctions(itAVX512, False);
   AssertTrue('the detected tier after restoration is valid',
-             Ord(GetCurCPUInstrType) <= Ord(itFMA));
+             Ord(GetCurCPUInstrType) <= Ord(itAVX512));
 end;
 
 initialization

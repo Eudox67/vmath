@@ -4,14 +4,15 @@
 ![Free Pascal](https://img.shields.io/badge/Free_Pascal-3.2.2%2B-orange)
 ![Lazarus](https://img.shields.io/badge/Lazarus-vmath.lpk-1E5AA8)
 ![Platform](https://img.shields.io/badge/Platform-Linux_x86--64-555555?logo=linux&logoColor=white)
-![SIMD](https://img.shields.io/badge/SIMD-SSE2_%7C_AVX_%7C_FMA-007EC6)
+![SIMD](https://img.shields.io/badge/SIMD-SSE2_%7C_AVX_%7C_FMA_%7C_AVX512-007EC6)
 [![Dependency](https://img.shields.io/badge/Dependency-LightStrings-teal)](#step-1-install-lightstrings)
-![Tests](https://img.shields.io/badge/FPCUnit-115_tests_(15_suites)-brightgreen)
+![Tests](https://img.shields.io/badge/FPCUnit-124_tests_(16_suites)-brightgreen)
 
 Vmath is a matrix and numerical library for Free Pascal. It gives you one
 matrix class (`TDoubleMatrix`) plus ready-made statistical, data-analysis and
 signal routines built on it. The heavy arithmetic is tuned assembler
-(SSE2/AVX/FMA) for x86-64 machines.
+(SSE2/AVX/FMA, with AVX-512 kernels for element-wise transcendentals) for
+x86-64 machines.
 
 It is a fork of [mrMath](https://github.com/mikerabat/mrmath), converted to
 plain Free Pascal (`{$mode objfpc}`), stripped of everything Delphi-specific, and 
@@ -25,12 +26,12 @@ and keeps the upstream copyright and the Apache-2.0 licence (see [NOTICE](NOTICE
 for the formal statement).
 
 
-- **115 FPCUnit tests in 15 suites** - closed forms and constants for the
+- **124 FPCUnit tests in 16 suites** - closed forms and constants for the
   distributions, independent naive references for every matrix operation over 22
   sizes, and `A = L*L^T` / `A = U*S*V^T` / `A*v = lambda*v` for the
   factorisations;
-- the four instruction tiers (**FPU, SSE, AVX, FMA**) must agree with each
-  other, and Strassen with the direct multiply;
+- the instruction tiers (**FPU, SSE, AVX, FMA, AVX-512**) must agree with
+  each other, and Strassen with the direct multiply;
 - the suites also run clean under heaptrc: no unfreed memory blocks.
 
 Vmath targets linux because I do not have a Windows machine. A pull request that adds,
@@ -51,6 +52,7 @@ prove useful.
 | filter and fit signals: wavelets, rolling median/mean, splines, curve fitting | `Wavelets`, `RollingMedMean`, `RBSplines`, `NonLinearFit`, `Roots` |
 | keep results: save and load any of it as CBOR or JSON | `BaseMathPersistence`, `CBORReadWrite`, `JSONReaderWriter` |
 | use every core with the same API | `ThreadedMatrix` |
+| element-wise exp, log, sin/cos, atan, hyperbolic and inverse functions (SIMD, double) | `MatrixASMStubSwitch` (`MatrixExp`, `MatrixLn`, `MatrixSinCos`, `MatrixAtan2`, ...; the `Matrix*To` out-of-place variants read `Src` and write `Dest` directly for 16 of the 20 unary ops, including fused single-pass `tan`/`expm1`/`log1p`/`sinh`/`cosh`/`atanh`/`asinh`/`acosh`) |
 
 A complete program - solving a small linear system:
 
@@ -220,7 +222,8 @@ benchmarks. `run_tests.pas` registers all suites and runs them:
 | `TestLinAlgIdentities` | 4 | factorisation identities: `A = L*L^T` (Cholesky, plus a non-SPD rejection), `A = U*S*V^T` (SVD), `A*v = lambda*v` (SymEig) |
 | `TestCoreCoverage` | 15 | in-place vs out-of-place equivalence (16 pairs), elementwise division, `AddAndScale`, cumulative sum/diff, Diag/Trace, SetRow/SetColumn/Swap, `SubMtx`, `Normalize`/`NormZeroMeanVarOne`, `ElementwiseNorm2`, `MultT1`/`MultT2`, `Eig`, `PseudoInversion`, Sort/Median, `RepeatMatrix`, `Reshape` |
 | `TestMatrixLifecycle` | 16 | `Clone`, the `Assign` overloads, block selectors, `Append` both directions, `AsVector`, `Resize`, `SetValue`/`MaskedSetValue`, `MeanVariance`, `RollMedian`, `ElementwiseFunc`, `ScaleAndAdd` vs `AddAndScale`, `QRFull`, `HessFull`, `SolveLeastSquares`, a text-file round trip, and twelve in-place/out-of-place twin pairs |
-| `TestSIMDTiers` | 8 | the four (alignment x width parity) dispatch paths with mixed strides and a padding sentinel, FPU/SSE/AVX/FMA agreement, the CPU tier actually applied, Strassen vs direct multiply, CPU feature detection |
+| `TestSIMDTiers` | 8 | the four (alignment x width parity) dispatch paths with mixed strides and a padding sentinel, FPU/SSE/AVX/FMA/AVX-512 agreement, the CPU tier actually applied, Strassen vs direct multiply, CPU feature detection |
+| `TestTranscendental` | 9 | double-precision element-wise transcendentals across FPU/SSE/AVX/FMA/AVX-512: exp/log family, trig/inverse trig, hyperbolic/cbrt, special values, sin/cos pair with large-argument libm fallback, atan2 special cases, odd widths and padded strides, out-of-place `*To` API with differing source/destination line widths, padding and exact aliasing |
 | `TestStatistics` | 11 | closed forms and identities: factorials, the Gamma recurrence, `erf`/`erfc`, `betaI`, `P+Q=1`, the gamma series/continued fraction, covariance, the chi-square sum of squares, histograms, all density functions, the t and F statistics, the K-S distance |
 | `TestPersistence` | 10 | round trips through CBOR and JSON (matrices, a trained `TMatrixPCA`, `TStatTest`, `TDistance`), byte-level determinism and idempotence, rejection of a random-byte stream, property introspection, and the CBOR frame invariants |
 | `TestComplexOps` | 10 | the scalar complex functions against a hand-written reference and the algebraic identities, L1 vs euclidean norm, magnitude ordering, principal roots, Euler's identity, and the `PComplex` kernels over a non-tight stride |
