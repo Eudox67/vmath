@@ -88,6 +88,16 @@ uses BlockSizeSetup, Classes,
 // #### Local definitions
 // ########################################################################
 
+{ Keep sqrt calls on double values out of constant propagation: FPC trunk
+  -O3 (with constant propagation enabled) replaces a local assigned a real
+  constant in an intrinsic sqrt() argument and then fails in x86 MM codegen
+  with internal error 200312205 (unsupported OS_F80 scalar conversion in
+  get_scalar_mm_op). A non-inline double wrapper preserves runtime sqrt. }
+function SVDSqrtDouble(X : Double) : Double; noinline;
+begin
+  Result := sqrt(X);
+end;
+
 type
   TMatrixSingularVecUpd = procedure(u : PDouble; const LineWidthU : NativeInt;
                            vt : PDouble; const LineWidthVT : NativeInt;
@@ -2146,7 +2156,7 @@ begin
      else
          smallnum := MinDouble;
 
-     smallnum := sqrt(smallnum)/eps1;
+     smallnum := SVDSqrtDouble(smallnum)/eps1;
      bignum := 1/smallnum;
 
      // for factors of 2.. (better aligned memory)
