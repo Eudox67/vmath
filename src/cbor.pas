@@ -170,6 +170,15 @@ begin
             UInt64(SwapEndian32(UInt32(v shr 32)));
 end;
 
+{ 16-bit big-endian for the one- and two-byte length headers. Computed in 32 bits
+  on purpose: the inline `(w shr 8) or (w shl 8)` in a Word overflows whenever the
+  low byte pair is set - 256 shl 8 is 65536 - which -Cr turns into an ERangeError
+  the first time a range-checked program writes a 256-byte string. }
+function SwapEndian16(v: UInt32): Word; inline;
+begin
+  Result := Word(((v and $00FF) shl 8) or ((v shr 8) and $00FF));
+end;
+
 // #########################################################
 // #### TCBORMapReader Implementation
 // #########################################################
@@ -829,6 +838,8 @@ begin
 end;
 
 procedure TCBORWriter.WriteUInt(val: UInt64);
+var
+  w: Word;
 begin
   if val < 24 then
     WriteInitialByte(Byte(val))
@@ -840,8 +851,11 @@ begin
   else if val <= High(Word) then
   begin
     WriteInitialByte($19);
-    val := SwapEndian32(UInt32(val));
-    FStream.WriteBuffer(val, 2);
+    { 16-bit big-endian: SwapEndian32's low two bytes are zero for a 16-bit value,
+      so this wrote 0 for every number from 256 to 65535. }
+    w := Word(val);
+    w := SwapEndian16(w);
+    FStream.WriteBuffer(w, 2);
   end
   else if val <= High(UInt32) then
   begin
@@ -896,6 +910,8 @@ end;
 procedure TCBORWriter.WriteText(const s: UTF8String);
 var
   len: SizeInt;
+  w: Word;
+  dw: UInt32;
 begin
   len := Length(s);
   if len < 24 then
@@ -908,14 +924,15 @@ begin
   else if len <= High(Word) then
   begin
     WriteInitialByte(MT_TEXT or $19);
-    len := SwapEndian32(UInt32(len));
-    FStream.WriteBuffer(len, 2);
+    w := Word(len);
+    w := SwapEndian16(w);
+    FStream.WriteBuffer(w, 2);
   end
   else if len <= High(UInt32) then
   begin
     WriteInitialByte(MT_TEXT or $1A);
-    len := SwapEndian32(UInt32(len));
-    FStream.WriteBuffer(len, 4);
+    dw := SwapEndian32(UInt32(len));
+    FStream.WriteBuffer(dw, 4);
   end
   else
   begin
@@ -928,6 +945,9 @@ begin
 end;
 
 procedure TCBORWriter.WriteBytes(const data; len: SizeInt);
+var
+  w: Word;
+  dw: UInt32;
 begin
   if len < 24 then
     WriteInitialByte(MT_BYTES or Byte(len))
@@ -939,14 +959,21 @@ begin
   else if len <= High(Word) then
   begin
     WriteInitialByte(MT_BYTES or $19);
-    len := SwapEndian32(UInt32(len));
-    FStream.WriteBuffer(len, 2);
+    { The header value goes in its own variable: `len` is still the payload length
+      the write at the end needs. Encoding it into `len` wrote the swapped value as
+      the payload count - 256 bytes became 65536 read past the buffer - and
+      SwapEndian32's low two bytes are zero for every 16-bit length, so the header
+      said 0 as well. Same defect and same fix as WriteText; WriteArrayHeader below
+      already used a local for it. }
+    w := Word(len);
+    w := SwapEndian16(w);
+    FStream.WriteBuffer(w, 2);
   end
   else if len <= High(UInt32) then
   begin
     WriteInitialByte(MT_BYTES or $1A);
-    len := SwapEndian32(UInt32(len));
-    FStream.WriteBuffer(len, 4);
+    dw := SwapEndian32(UInt32(len));
+    FStream.WriteBuffer(dw, 4);
   end
   else
   begin
@@ -974,7 +1001,7 @@ begin
 	begin
 	  WriteInitialByte(MT_ARRAY or $19);
 	  w := Word(count);
-	  w := (w shr 8) or (w shl 8); // 16-bit byte swap
+	  w := SwapEndian16(w); // 16-bit byte swap
 	  FStream.WriteBuffer(w, 2);
 	end
 	else if count <= High(UInt32) then
@@ -993,6 +1020,8 @@ begin
 end;
 
 procedure TCBORWriter.WriteMapHeader(count: UInt64);
+var
+  w: Word;
 begin
   if count < 24 then
     WriteInitialByte(MT_MAP or Byte(count))
@@ -1004,8 +1033,9 @@ begin
   else if count <= High(Word) then
   begin
     WriteInitialByte(MT_MAP or $19);
-    count := SwapEndian32(UInt32(count));
-    FStream.WriteBuffer(count, 2);
+    w := Word(count);
+    w := SwapEndian16(w);
+    FStream.WriteBuffer(w, 2);
   end
   else if count <= High(UInt32) then
   begin
@@ -1036,29 +1066,36 @@ begin
 end;
 
 procedure TCBORWriter.WriteTag(tag: UInt64);
+var
+  w: Word;
 begin
+  { A tag's header is MT_TAG followed by the additional-info encoding of the tag
+    NUMBER, exactly as WriteUInt encodes a value: $18 + one byte, $19 + two,
+    $1A + four, $1B + eight. The previous $C1..$C4 bytes were MT_TAG or the
+    additional info, which reads back as four different tags. }
   if tag < 24 then
     WriteInitialByte(MT_TAG or Byte(tag))
   else if tag <= High(Byte) then
   begin
-    WriteInitialByte($C1);
+    WriteInitialByte(MT_TAG or $18);
     FStream.WriteByte(Byte(tag));
   end
   else if tag <= High(Word) then
   begin
-    WriteInitialByte($C2);
-    tag := SwapEndian32(UInt32(tag));
-    FStream.WriteBuffer(tag, 2);
+    WriteInitialByte(MT_TAG or $19);
+    w := Word(tag);
+    w := SwapEndian16(w);
+    FStream.WriteBuffer(w, 2);
   end
   else if tag <= High(UInt32) then
   begin
-    WriteInitialByte($C3);
+    WriteInitialByte(MT_TAG or $1A);
     tag := SwapEndian32(UInt32(tag));
     FStream.WriteBuffer(tag, 4);
   end
   else
   begin
-    WriteInitialByte($C4);
+    WriteInitialByte(MT_TAG or $1B);
     WriteUInt64BE(tag);
   end;
 end;

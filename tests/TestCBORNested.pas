@@ -13,7 +13,7 @@ interface
 
 uses
   Classes, SysUtils, Types, fpcunit, testutils, testregistry,
-  BaseMathPersistence, CBORReadWrite, MathUtilFunc;
+  BaseMathPersistence, CBORReadWrite, CBOR, MathUtilFunc;
 
 type
   TIntArrList = array of TIntegerDynArray;
@@ -40,6 +40,7 @@ type
   TTestCBORNested = class(TTestCase)
   published
     procedure TestNestedArray;
+    procedure TestLengthBoundaries;
   end;
 
 implementation
@@ -164,6 +165,63 @@ begin
     LoadedData.Free;
     Reader.Free;
     Stream.Free;
+  end;
+end;
+
+{ A byte string, a text string and an unsigned integer at each length-header
+  boundary: one byte (255), two bytes (256, 65535) and four bytes (65536). The
+  two-byte header used to be computed by reassigning the variable that held the
+  payload length, and SwapEndian32's low two bytes are zero for a 16-bit value, so
+  256 bytes went out as a header of 0 followed by 65536 bytes read past the
+  buffer. Found by a FIRE state dict whose tensor was exactly 64 floats (256
+  bytes); nothing shorter than 256 ever reached that branch. }
+procedure TTestCBORNested.TestLengthBoundaries;
+const
+  LENS: array[0..3] of Integer = (255, 256, 65535, 65536);
+var
+  Stream: TMemoryStream;
+  W: TCBORWriter;
+  R: TCBORReader;
+  Buf: array of Byte;
+  Text: UTF8String;
+  ReadBack: TBytes;
+  I, J, N: Integer;
+begin
+  for I := 0 to High(LENS) do
+  begin
+    N := LENS[I];
+    Stream := TMemoryStream.Create;
+    try
+      SetLength(Buf, N);
+      for J := 0 to N - 1 do
+        Buf[J] := Byte(J * 7 + 3);
+      SetLength(Text, N);
+      for J := 1 to N do
+        Text[J] := AnsiChar(65 + (J mod 26));
+
+      W.Init(Stream);
+      W.WriteBytes(Buf[0], N);
+      W.WriteText(Text);
+      W.WriteUInt(N);
+
+      Stream.Position := 0;
+      R.Init(Stream);
+
+      ReadBack := R.ReadBytes;
+      AssertEquals(Format('byte string length %d', [N]), N, Length(ReadBack));
+      for J := 0 to N - 1 do
+        if ReadBack[J] <> Buf[J] then
+        begin
+          Fail(Format('byte string %d differs at %d: %d vs %d',
+            [N, J, ReadBack[J], Buf[J]]));
+          Break;
+        end;
+
+      AssertEquals(Format('text length %d', [N]), Text, R.ReadText);
+      AssertTrue(Format('uint %d', [N]), R.ReadUInt = UInt64(N));
+    finally
+      Stream.Free;
+    end;
   end;
 end;
 
