@@ -28,6 +28,9 @@ type
     function RandM(w, h, seed : integer) : TDoubleMatrix;
     function CopyOf(a : TDoubleMatrix) : TDoubleMatrix;
     function MaxDiff(a, b : TDoubleMatrix) : double;
+    function LitMatrix(const Rows : array of double; W, H : integer) : TDoubleMatrix;
+    procedure ExpectMatrix(const ALabel : string; const M : TDoubleMatrix;
+      W, H : integer; const Rows : array of double);
   published
     procedure TestInPlaceMatchesOutOfPlace;
     procedure TestElementWiseDiv;
@@ -81,6 +84,35 @@ begin
     if d > Result then
       Result := d;
   end;
+end;
+
+// A matrix from ROW-major literals: Rows[y*W + x] is row y, column x. The
+// library's own array constructor takes column-major data (Items[x,y] = column x,
+// row y), so the conversion lives here and the tests read like the textbook.
+function TCoreCoverageTests.LitMatrix(const Rows : array of double; W, H : integer) : TDoubleMatrix;
+var
+  x, y : integer;
+  colMajor : array of double;
+begin
+  SetLength(colMajor, W * H);
+  for y := 0 to H - 1 do
+    for x := 0 to W - 1 do
+      colMajor[x + W * y] := Rows[y * W + x];
+  Result := TDoubleMatrix.Create(colMajor, W, H);
+end;
+
+// Asserts the shape and every element against ROW-major literals.
+procedure TCoreCoverageTests.ExpectMatrix(const ALabel : string; const M : TDoubleMatrix;
+  W, H : integer; const Rows : array of double);
+var
+  x, y : integer;
+begin
+  AssertEquals(ALabel + ': width', Int64(W), Int64(M.Width));
+  AssertEquals(ALabel + ': height', Int64(H), Int64(M.Height));
+  for y := 0 to H - 1 do
+    for x := 0 to W - 1 do
+      AssertEquals(Format('%s[%d,%d]', [ALabel, y, x]), Rows[y * W + x],
+        M.Items[x, y], 1.0E-9);
 end;
 
 // Each pair: the out-of-place result must equal the in-place mutation.
@@ -298,8 +330,12 @@ begin
   end;
 end;
 
-// Normalize and NormZeroMeanVarOne mutate in place; both row and column
-// orientations are accepted, one of them must hold.
+// Normalize and NormZeroMeanVarOne mutate in place. RowWise = True is the ROW
+// orientation (measured: rows unit 1e-16 / columns 0.65); the previous version
+// accepted whichever orientation happened to hold (Min(worstRow, worstCol)), so
+// a regression to the other one would have passed. Here the rows are required
+// and the columns are required NOT to be, which is what makes the test
+// discriminate.
 procedure TCoreCoverageTests.TestNormalizeAndStandardize;
 const n = 9;
 var
@@ -323,8 +359,10 @@ begin
       for y := 0 to n - 1 do s := s + Sqr(b.Items[y, x]);
       worstRow := Max(worstRow, Abs(Sqrt(s) - 1));      // row x
     end;
-    AssertTrue(Format('Normalize: min deviation from unit norm %.3e', [Min(worstRow, worstCol)]),
-               Min(worstRow, worstCol) <= 1e-12);
+    AssertTrue(Format('Normalize(True): each row is unit norm (worst %.3e)', [worstRow]),
+               worstRow <= 1e-12);
+    AssertTrue(Format('Normalize(True): the columns are NOT normalised (worst %.3e)',
+               [worstCol]), worstCol > 1e-3);
     b.Free;
 
     // --- zero mean, unit variance ---
@@ -343,10 +381,14 @@ begin
       mRow := Max(mRow, Abs(mean));
       vRow := Max(vRow, Abs(sq / (n - 1) - 1));   // unbiased variance
     end;
-    AssertTrue(Format('NormZeroMeanVarOne: mean dev row/col %.3e/%.3e', [mRow, mCol]),
-               Min(mRow, mCol) <= 1e-10);
-    AssertTrue(Format('NormZeroMeanVarOne: var dev row/col %.3e/%.3e', [vRow, vCol]),
-               Min(vRow, vCol) <= 1e-10);
+    AssertTrue(Format('NormZeroMeanVarOne(True): rows have zero mean (dev %.3e)', [mRow]),
+               mRow <= 1e-10);
+    AssertTrue(Format('NormZeroMeanVarOne(True): rows have unit variance (dev %.3e)', [vRow]),
+               vRow <= 1e-10);
+    AssertTrue(Format('NormZeroMeanVarOne(True): the columns are NOT standardised '
+      + '(mean dev %.3e)', [mCol]), mCol > 1e-3);
+    AssertTrue(Format('NormZeroMeanVarOne(True): the columns are NOT standardised '
+      + '(var dev %.3e)', [vCol]), vCol > 1e-3);
     b.Free;
   finally
     a.Free;
@@ -372,34 +414,52 @@ begin
   end;
 end;
 
-// MultT1 / MultT2 multiply with one operand transposed; which one is not
-// documented, so both candidates are evaluated.
+// The three multiply variants, each checked against HAND-COMPUTED numbers on
+// non-square operands: Mult = a * b, MultT1 = a' * b and MultT2 = a * b' (the
+// conventions documented at the declarations in Matrix.pas). The previous
+// version evaluated both candidate orientations and accepted whichever matched
+// (Min(e1, e2)), so swapping MultT1 and MultT2 - or dropping the transpose -
+// would still have passed. The 2x2 case adds the three DISTINCT products of one
+// operand pair, which a convention swap cannot satisfy.
 procedure TCoreCoverageTests.TestMultVariants;
-const n = 10;
 var
-  a, b, at, bt, m, m1, m2 : TDoubleMatrix;
-  e1, e2 : double;
+  a, b1, b2, bm, a2, b2s, r : TDoubleMatrix;
 begin
-  a := RandM(n, n, 2801);
-  b := RandM(n, n, 2802);
-  at := nil; bt := nil; m := nil; m1 := nil; m2 := nil;
+  a   := LitMatrix([1, 2, 3,  4, 5, 6], 3, 2);           { 2 rows x 3 cols }
+  b1  := LitMatrix([7, 8, 9, 10,  11, 12, 13, 14], 4, 2);
+  b2  := LitMatrix([7, 8, 9,  10, 11, 12], 3, 2);
+  bm  := LitMatrix([7, 8,  9, 10,  11, 12], 2, 3);
+  a2  := LitMatrix([1, 2,  3, 4], 2, 2);
+  b2s := LitMatrix([5, 6,  7, 8], 2, 2);
   try
-    at := a.Transpose;
-    bt := b.Transpose;
+    { Mult = a * b }
+    r := a.Mult(bm);
+    ExpectMatrix('a * b', r, 2, 2, [58, 64,  139, 154]);
+    FreeAndNil(r);
 
-    m1 := a.MultT1(b);
-    m := at.Mult(b);  e1 := MaxDiff(m1, m);  FreeAndNil(m);
-    m := a.Mult(bt);  e2 := MaxDiff(m1, m);  FreeAndNil(m);
-    AssertTrue(Format('MultT1 matches a transposed multiply (err %.3e)', [Min(e1, e2)]),
-               Min(e1, e2) <= 1e-10);
+    { MultT1 = a' * b: a' is 3x2, b1 is 2x4 -> 3x4 }
+    r := a.MultT1(b1);
+    ExpectMatrix('a'' * b', r, 4, 3, [51, 56, 61, 66,  69, 76, 83, 90,
+                                      87, 96, 105, 114]);
+    FreeAndNil(r);
 
-    m2 := a.MultT2(b);
-    m := at.Mult(b);  e1 := MaxDiff(m2, m);  FreeAndNil(m);
-    m := a.Mult(bt);  e2 := MaxDiff(m2, m);  FreeAndNil(m);
-    AssertTrue(Format('MultT2 matches a transposed multiply (err %.3e)', [Min(e1, e2)]),
-               Min(e1, e2) <= 1e-10);
+    { MultT2 = a * b': a is 2x3, b2' is 3x2 -> 2x2 }
+    r := a.MultT2(b2);
+    ExpectMatrix('a * b''', r, 2, 2, [50, 68,  122, 167]);
+    FreeAndNil(r);
+
+    { the square pair: all three products are different }
+    r := a2.Mult(b2s);
+    ExpectMatrix('a2 * b2', r, 2, 2, [19, 22,  43, 50]);
+    FreeAndNil(r);
+    r := a2.MultT1(b2s);
+    ExpectMatrix('a2'' * b2', r, 2, 2, [26, 30,  38, 44]);
+    FreeAndNil(r);
+    r := a2.MultT2(b2s);
+    ExpectMatrix('a2 * b2''', r, 2, 2, [17, 23,  39, 53]);
+    FreeAndNil(r);
   finally
-    m2.Free; m1.Free; m.Free; bt.Free; at.Free; b.Free; a.Free;
+    r.Free; b2s.Free; a2.Free; bm.Free; b2.Free; b1.Free; a.Free;
   end;
 end;
 
@@ -423,7 +483,12 @@ begin
     conv := a.Eig(vals, vecs);
     AssertEquals('Eig converged', Ord(qlOk), Ord(conv));
 
-    res1 := 0; res2 := 0;
+    { Eig returns the eigenvectors in the COLUMNS of vecs: column k is the
+      eigenvector for vals[0, k]. The previous version computed the residual both
+      ways and accepted the smaller (Min(res1, res2)) - measured on a
+      non-centrosymmetric symmetric matrix: columns 8.9e-16, rows 3.5 - so a
+      storage-convention change would have passed. }
+    res1 := 0;
     for k := 0 to n - 1 do
     begin
       // Eig returns a 2 x n matrix: row 0 = real part, row 1 = imaginary part
@@ -432,12 +497,10 @@ begin
       begin
         sum := 0; for j := 0 to n - 1 do sum := sum + a.Items[j, i] * vecs.Items[k, j];
         res1 := Max(res1, Abs(sum - lambda * vecs.Items[k, i]));
-        sum := 0; for j := 0 to n - 1 do sum := sum + a.Items[j, i] * vecs.Items[j, k];
-        res2 := Max(res2, Abs(sum - lambda * vecs.Items[i, k]));
       end;
     end;
-    AssertTrue(Format('Eig: min ||A*v - lambda*v|| = %.3e', [Min(res1, res2)]),
-               Min(res1, res2) <= 1e-9);
+    AssertTrue(Format('Eig: ||A*v - lambda*v|| with v = column k of vecs = %.3e', [res1]),
+               res1 <= 1e-9);
   finally
     vecs.Free; vals.Free; a.Free; raw.Free;
   end;
@@ -462,82 +525,53 @@ begin
     AssertTrue('PseudoInversion returned a matrix of the right size',
                (pinv.Width = n) and (pinv.Height = n));
 
-    // A * A+ and A+ * A are both projections; A * A+ * A must reproduce A
+    // The defining identities of the Moore-Penrose inverse, both asserted: the
+    // previous version took Min(||A*A+*A - A||, ||A+*A*A - A||) - the second
+    // expression is not an identity at all (A+*A*A is not A in general), so
+    // whichever happened to be small passed.
     t1 := a.Mult(pinv);
     t2 := t1.Mult(a);
     e1 := MaxDiff(t2, a);
     FreeAndNil(t1); FreeAndNil(t2);
 
     t1 := pinv.Mult(a);
-    t2 := t1.Mult(a);
-    e2 := MaxDiff(t2, a);
+    t2 := t1.Mult(pinv);
+    e2 := MaxDiff(t2, pinv);
 
-    AssertTrue(Format('PseudoInverse: min ||A*A+*A - A|| = %.3e', [Min(e1, e2)]),
-               Min(e1, e2) <= 1e-8);
+    AssertTrue(Format('PseudoInverse: ||A*A+*A - A|| = %.3e', [e1]), e1 <= 1e-8);
+    AssertTrue(Format('PseudoInverse: ||A+*A*A+ - A+|| = %.3e', [e2]), e2 <= 1e-8);
   finally
     id.Free; t2.Free; t1.Free; pinv.Free; a.Free;
   end;
 end;
 
-// Sort must produce ascending order along one direction; Median must be the
-// middle element of that sorted sequence.
+// RowWise = True is the ROW orientation for both calls, which is what makes the
+// API coherent (Normalize(True) is rows too): Sort(True) sorts each row and
+// Median(True) returns one median per row, in a [1 x rows] column vector.
+// Measured on this hand-computed 3x3; the previous version accepted "ascending
+// along one direction" and a median matching either orientation
+// (Min(eMedRow, eMedCol)), so a direction change would have passed.
 procedure TCoreCoverageTests.TestSortAndMedian;
-const n = 15;
 var
   a, sorted, med : TDoubleMatrix;
-  x, y, k : integer;
-  okRow, okCol : boolean;
-  eMedRow, eMedCol, v : double;
-  vals : array of double;
-  i, j : integer;
-  tmp : double;
 begin
-  a := RandM(n, n, 3101);
+  { rows [[3,1,2],[9,4,8],[7,6,5]] -> sorted rows [1,2,3], [4,8,9], [5,6,7] }
+  a := LitMatrix([3, 1, 2,  9, 4, 8,  7, 6, 5], 3, 3);
   sorted := nil; med := nil;
   try
     sorted := a.Sort(True);
+    ExpectMatrix('Sort(True): each row ascending', sorted, 3, 3,
+      [1, 2, 3,   4, 8, 9,   5, 6, 7]);
+
+    { the sort is out of place: the source is untouched }
+    AssertEquals('Sort(True) left the source alone', 3.0, a.Items[0, 0], 0);
+
     med := a.Median(True);
-
-    okRow := True; okCol := True;
-    for y := 0 to n - 1 do
-      for x := 1 to n - 1 do
-      begin
-        if sorted.Items[x - 1, y] > sorted.Items[x, y] then okRow := False;
-        if sorted.Items[y, x - 1] > sorted.Items[y, x] then okCol := False;
-      end;
-    AssertTrue('Sort produced ascending order along one direction', okRow or okCol);
-
-    // median per sorted line, both orientations
-    SetLength(vals, n);
-    eMedRow := 0; eMedCol := 0;
-    for k := 0 to n - 1 do
-    begin
-      for i := 0 to n - 1 do                  // line over x (i) for fixed y=k
-        vals[i] := a.Items[i, k];
-      for i := 1 to n - 1 do
-      begin
-        tmp := vals[i]; j := i - 1;
-        while (j >= 0) and (vals[j] > tmp) do begin vals[j + 1] := vals[j]; dec(j); end;
-        vals[j + 1] := tmp;
-      end;
-      v := vals[n div 2];
-      if med.Width = 1 then eMedRow := Max(eMedRow, Abs(med.Items[0, k] - v))
-      else eMedRow := Max(eMedRow, Abs(med.Items[k, 0] - v));
-
-      for i := 0 to n - 1 do                  // line over y (i) for fixed x=k
-        vals[i] := a.Items[k, i];
-      for i := 1 to n - 1 do
-      begin
-        tmp := vals[i]; j := i - 1;
-        while (j >= 0) and (vals[j] > tmp) do begin vals[j + 1] := vals[j]; dec(j); end;
-        vals[j + 1] := tmp;
-      end;
-      v := vals[n div 2];
-      if med.Width = 1 then eMedCol := Max(eMedCol, Abs(med.Items[0, k] - v))
-      else eMedCol := Max(eMedCol, Abs(med.Items[k, 0] - v));
-    end;
-    AssertTrue(Format('Median(RowWise): min dev %.3e', [Min(eMedRow, eMedCol)]),
-               Min(eMedRow, eMedCol) <= 1e-12);
+    AssertEquals('Median(True): width', Int64(1), Int64(med.Width));
+    AssertEquals('Median(True): height', Int64(3), Int64(med.Height));
+    AssertEquals('Median(True): median of row [3,1,2]', 2.0, med.Items[0, 0], 1.0E-12);
+    AssertEquals('Median(True): median of row [9,4,8]', 8.0, med.Items[0, 1], 1.0E-12);
+    AssertEquals('Median(True): median of row [7,6,5]', 6.0, med.Items[0, 2], 1.0E-12);
   finally
     med.Free; sorted.Free; a.Free;
   end;

@@ -11,9 +11,15 @@
 //   SVD      : A = U*S*V^T, S >= 0, U/V orthonormal
 //   SymEig   : A*v = lambda*v, V orthonormal (A symmetric)
 //
-// Where the library's storage convention is not documented (row vs column
-// layout of the factors) the test evaluates both variants and requires one to
-// satisfy the identity, so it tests the maths without encoding a guess.
+// The storage orientation is asserted, not left to chance: the SVD factors come
+// back transposed relative to the textbook notation (README, "The SVD factors are
+// stored transposed") - A[row=r,col=c] = sum_k u[k,r]*s[k]*v[c,k] with
+// Items[x,y] = (column x, row y) - and SymEig returns the eigenvectors in the
+// COLUMNS of EigVect. Earlier versions computed the residual for both candidate
+// orientations and accepted the smaller one (Min(err1, err2)); on a
+// non-centrosymmetric matrix the wrong orientation is O(1) (measured 2.0 for SVD,
+// 1.45 for SymEig) while the right one is ~1e-15, so accepting either one let a
+// convention regression pass.
 unit TestLinAlgIdentities;
 
 {$MODE OBJFPC}{$H+}
@@ -159,11 +165,12 @@ begin
       if s[k] < 0 then
         worstNeg := Max(worstNeg, -s[k] / (1 + Abs(s[k])));
 
-    // Verified layout for this API (square matrices only): U and V hold the
-    // transposed factors, i.e. A[row=r, col=c] = sum_k u[k,r]*s[k]*v[c,k]
-    // with Items[x,y] = (row y, column x). The second variant is kept so the
-    // test still works if the storage convention ever changes.
-    err1 := 0; err2 := 0;
+    // The layout this API returns (square matrices only): U and V hold the
+    // transposed factors, i.e. A[row=r, col=c] = sum_k u[k,r]*s[k]*v[c,k] with
+    // Items[x,y] = (column x, row y). Asserted in ONE orientation: the other one
+    // is O(1) wrong on a non-centrosymmetric matrix, so keeping it as an
+    // alternative (Min(err1, err2)) hid any convention change.
+    err1 := 0;
     for r := 0 to cM - 1 do
       for c := 0 to cN - 1 do
       begin
@@ -171,16 +178,11 @@ begin
         for k := 0 to cN - 1 do
           sum := sum + u.Items[k, r] * s[k] * v.Items[c, k];
         err1 := Max(err1, Abs(sum - a.Items[c, r]));
-
-        sum := 0;
-        for k := 0 to cN - 1 do
-          sum := sum + u.Items[r, k] * s[k] * v.Items[k, c];
-        err2 := Max(err2, Abs(sum - a.Items[c, r]));
       end;
 
     AssertTrue(Format('SVD: all singular values >= 0 (worst %.3e)', [worstNeg]), worstNeg <= 1e-12);
-    AssertTrue(Format('SVD: min reconstruction error %.3e', [Min(err1, err2)]),
-               Min(err1, err2) <= 1e-10);
+    AssertTrue(Format('SVD: reconstruction error, transposed-factor layout %.3e', [err1]),
+               err1 <= 1e-10);
   finally
     w.Free; v.Free; u.Free; a.Free;
   end;
@@ -204,7 +206,10 @@ begin
     AssertTrue('SymEig returned one value per eigenvector',
                (vals.Width * vals.Height) >= cN);
 
-    res1 := 0; res2 := 0;
+    { SymEig returns the eigenvectors in the COLUMNS of vecs. One orientation is
+      asserted: on a non-centrosymmetric symmetric matrix the rows orientation is
+      O(1) wrong (measured 1.45 vs 8.9e-16), so Min(res1, res2) accepted either. }
+    res1 := 0;
     for k := 0 to cN - 1 do
     begin
       if vals.Width = 1 then
@@ -212,7 +217,6 @@ begin
       else
         lambda := vals.Items[k, 0];
 
-      // variant 1: eigenvectors are columns of vecs
       for i := 0 to cN - 1 do
       begin
         sum := 0;
@@ -221,20 +225,10 @@ begin
         comp := vecs.Items[k, i];
         res1 := Max(res1, Abs(sum - lambda * comp));
       end;
-
-      // variant 2: eigenvectors are rows of vecs
-      for i := 0 to cN - 1 do
-      begin
-        sum := 0;
-        for j := 0 to cN - 1 do
-          sum := sum + a.Items[j, i] * vecs.Items[j, k];
-        comp := vecs.Items[i, k];
-        res2 := Max(res2, Abs(sum - lambda * comp));
-      end;
     end;
 
-    AssertTrue(Format('SymEig: min ||A*v - lambda*v|| = %.3e', [Min(res1, res2)]),
-               Min(res1, res2) <= 1e-9);
+    AssertTrue(Format('SymEig: ||A*v - lambda*v|| with v = column k of vecs = %.3e', [res1]),
+               res1 <= 1e-9);
   finally
     vecs.Free; vals.Free; a.Free; raw.Free;
   end;
