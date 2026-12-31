@@ -40,7 +40,8 @@ uses
   TestAlgorithms,
   TestTranscendental,
   TestExpm,
-  TestCholesky;
+  TestCholesky,
+  TestMatrixRotations;
 
 var
   ARunner : TTestRunner;

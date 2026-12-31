@@ -1,0 +1,5 @@
+# Equivalent mutants for MatrixRotations - excluded from the kill-rate denominator.
+# Columns: line<TAB>col<TAB>old<TAB>new<TAB>reason.
+74	28	<	<=	the huge scaling loop exits on scale < cSaveMax; <= differs only on an exact tie scale == cSaveMax. The preimage would be f = cSaveMax/cSaveMin (two steps overflow), and a search of the 17 doubles around it (monotonic map, so any preimage is within 1-2 ulps) found none with f*cSaveMin == cSaveMax
+108	44	<	<=	cs < 0 -> cs <= 0 differs only when cs is exactly +-0; f = 0 takes the earlier branch (and -0.0 compares equal to 0), and in the remaining branches f1 is non-zero after scaling, so cs = f1/r is never zero
+209	11	<=	<	at n = 0 the loop `for i := 0 to n - 1` is `0 to -1` in both the fast and the strided path, so the routine still does nothing
