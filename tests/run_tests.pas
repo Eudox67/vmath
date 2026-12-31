@@ -38,7 +38,8 @@ uses
   TestMatrixLifecycle,
   TestComplexOps,
   TestAlgorithms,
-  TestTranscendental;
+  TestTranscendental,
+  TestExpm;
 
 var
   ARunner : TTestRunner;

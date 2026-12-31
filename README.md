@@ -6,7 +6,7 @@
 ![Platform](https://img.shields.io/badge/Platform-Linux_x86--64-555555?logo=linux&logoColor=white)
 ![SIMD](https://img.shields.io/badge/SIMD-SSE2_%7C_AVX_%7C_FMA_%7C_AVX512-007EC6)
 [![Dependency](https://img.shields.io/badge/Dependency-LightStrings-teal)](#step-1-install-lightstrings)
-![Tests](https://img.shields.io/badge/FPCUnit-124_tests_(16_suites)-brightgreen)
+![Tests](https://img.shields.io/badge/FPCUnit-135_tests_(17_suites)-brightgreen)
 
 Vmath is a matrix and numerical library for Free Pascal. It gives you one
 matrix class (`TDoubleMatrix`) plus ready-made statistical, data-analysis and
@@ -26,7 +26,7 @@ and keeps the upstream copyright and the Apache-2.0 licence (see [NOTICE](NOTICE
 for the formal statement).
 
 
-- **124 FPCUnit tests in 16 suites** - closed forms and constants for the
+- **135 FPCUnit tests in 17 suites** - closed forms and constants for the
   distributions, independent naive references for every matrix operation over 22
   sizes, and `A = L*L^T` / `A = U*S*V^T` / `A*v = lambda*v` for the
   factorisations;
@@ -220,6 +220,7 @@ benchmarks. `run_tests.pas` registers all suites and runs them:
 | `TestMatrixCore` | 10 | `TDoubleMatrix` basics: create/dimensions, get/set, add, multiply (identity and scalar), transpose, sum, row/col mean, determinant |
 | `TestNumericAudit` | 7 | differential audit: elementwise, reduction, multiply, invert, solve and statistics against independent naive references over 22 sizes (1...257, odd and even) |
 | `TestLinAlgIdentities` | 4 | factorisation identities: `A = L*L^T` (Cholesky, plus a non-SPD rejection), `A = U*S*V^T` (SVD), `A*v = lambda*v` (SymEig) |
+| `TestExpm` | 10 | `expm` (MtxUtilFunc) against closed forms: zero -> I, diagonal -> element-wise exp, a nilpotent triangular (I + A + A^2/2 exactly), the rotation generator -> cos/sin (s = 2 squarings), a symmetric 2x2 closed form, `expm(A)*expm(-A) = I`, small-matrix first order, a balanced 1e+-12 dynamic-range case, the `IMatrix` overload |
 | `TestCoreCoverage` | 15 | in-place vs out-of-place equivalence (16 pairs), elementwise division, `AddAndScale`, cumulative sum/diff, Diag/Trace, SetRow/SetColumn/Swap, `SubMtx`, `Normalize`/`NormZeroMeanVarOne`, `ElementwiseNorm2`, `MultT1`/`MultT2`, `Eig`, `PseudoInversion`, Sort/Median, `RepeatMatrix`, `Reshape` |
 | `TestMatrixLifecycle` | 16 | `Clone`, the `Assign` overloads, block selectors, `Append` both directions, `AsVector`, `Resize`, `SetValue`/`MaskedSetValue`, `MeanVariance`, `RollMedian`, `ElementwiseFunc`, `ScaleAndAdd` vs `AddAndScale`, `QRFull`, `HessFull`, `SolveLeastSquares`, a text-file round trip, and twelve in-place/out-of-place twin pairs |
 | `TestSIMDTiers` | 8 | the four (alignment x width parity) dispatch paths with mixed strides and a padding sentinel, FPU/SSE/AVX/FMA/AVX-512 agreement, the CPU tier actually applied, Strassen vs direct multiply, CPU feature detection |

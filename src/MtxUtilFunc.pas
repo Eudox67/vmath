@@ -91,6 +91,13 @@ begin
      aNorm := aa.ElementwiseNorm2;
      
      frexp( aNorm, m, s );
+     // A norm below 0.5 gives s < 0: the Pade series is already accurate there,
+     // and scaling by 2^-s would multiply the matrix UP with the squaring loop
+     // (0 to s-1) doing nothing to undo it. Octave clamps at the same place
+     // (s = max(0, e)); without the clamp expm(diag(0.5,0.3,0.2)) returned e^1.0
+     // where e^0.5 is correct, and expm(1e-7*A) was off by 6%.
+     if s < 0 then
+        s := 0;
      aa.ScaleInPlace( IntPower( 2, -s ) );
 
      // Pade approximation for exp(A).     

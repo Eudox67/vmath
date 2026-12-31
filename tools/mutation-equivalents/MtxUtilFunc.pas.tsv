@@ -1,0 +1,7 @@
+# Equivalent mutants for MtxUtilFunc (expm) - excluded from the kill-rate denominator.
+# Columns: line<TAB>col<TAB>old<TAB>new<TAB>reason.
+81	12	>	>=	trace shift: at tr = 0 the branch is a no-op - it subtracts 0 from the diagonal (exact) and never runs
+99	11	<	<=	the new s < 0 clamp: at s = 0 the assignment s := 0 writes the value it already holds
+99	13	0	1	at s = 0 the assignment s := 0 is a no-op (only s < 0 needs the clamp)
+100	14	0	1	s := 1 instead of 0 scales by 1/2 and squares once: expm(A/2)^2 = expm(A), the Pade error at norm/2 is smaller, and measured against diag(0.01,0.02) and diag(0.5,0.3,0.2) the result agrees to all 12 printed decimals
+140	12	>	>=	the trace-shift undo: ScaleInPlace(exp(0)) multiplies by exactly 1 at tr = 0
