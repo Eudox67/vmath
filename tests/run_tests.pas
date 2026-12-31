@@ -41,7 +41,8 @@ uses
   TestTranscendental,
   TestExpm,
   TestCholesky,
-  TestMatrixRotations;
+  TestMatrixRotations,
+  TestBlockSizeSetup;
 
 var
   ARunner : TTestRunner;
