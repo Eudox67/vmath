@@ -39,7 +39,8 @@ uses
   TestComplexOps,
   TestAlgorithms,
   TestTranscendental,
-  TestExpm;
+  TestExpm,
+  TestCholesky;
 
 var
   ARunner : TTestRunner;

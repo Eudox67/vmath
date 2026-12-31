@@ -146,7 +146,10 @@ begin
 
      if width = 1 then
      begin
-          if (A^ <= 0) or IsNan(A^) then
+          { IsNan first: with the FPU invalid-operation exception unmasked (the
+            FPC default, measured) the comparison A^ <= 0 on a NaN raises
+            EInvalidOp, so the IsNan guard after it was unreachable. }
+          if IsNan(A^) or (A^ <= 0) then
              exit;
 
           A^ := Sqrt(A^);
@@ -233,7 +236,14 @@ begin
           end;
 
           if Assigned(progress) then
-             Progress(i*100 div (width - 1));
+          begin
+               { width = 1 has no width - 1 to divide by: the single column is
+                 the whole job, so report 100 rather than dividing by zero. }
+               if width > 1 then
+                  Progress(i*100 div (width - 1))
+               else
+                  Progress(100);
+          end;
      end;
 
      Result := crOk;

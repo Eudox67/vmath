@@ -1,0 +1,14 @@
+# Equivalent mutants for LinAlgCholesky - excluded from the kill-rate denominator.
+# Columns: line<TAB>col<TAB>old<TAB>new<TAB>reason.
+69	14	<	<=	blocked outer loop: at j = width the extra iteration has jb = 0 - MatrixCholeskyInPlace2(...,0) runs no iterations, SymRankKUpd gets 0 rows, the block-column update is skipped by the unchanged j+jb<width guard, and the pointers advance past the end without a dereference (a progress callback would report 100 twice)
+81	16	+	-	at the last block j - jb < width is true exactly as j + jb < width was for every non-last block; for the last block both enter with width - j - jb = 0 columns, which is a zero-size multiplication and solve (no reads or writes)
+81	21	<	<=	the last block (j + jb = width) takes the block-column update with 0 columns: aMatrixMultT2Ex with width 0 and SolveLoTriTranspNoUnit with count 0 do nothing
+113	15	<=	<	width = pnlSize takes the blocked path with one block: SymRankKUpd with j = 0 does nothing, then InPlace2 factors the whole block - the same factor as the delegating path
+162	17	>	>=	n1 = width div 2 is at least 1 whenever width >= 2 (width 1 is the base branch), so > 0 and >= 0 select the same path
+287	24	>=	>	the assert is compiled out in the default build (measured: a failing assert does not raise), so the mutation changes no code that executes
+308	21	>	>=	NR InPlace: at i = 0 the guarded loop `for k := i-1 downto 0` runs zero iterations (only pointer arithmetic)
+389	16	>	>=	SolveLinEq forward substitution: at i = 0 the guarded loop runs zero iterations
+424	16	<	<=	SolveLinEq back substitution: at i = width-1 the guarded loop `for k := width to width-1` runs zero iterations
+424	24	-	+	as 424:16: i < width+1 is the same set of iterations as the <= variant - the extra block at i = width-1 does not loop
+467	16	>	>=	BackSolve: at i = 0 the guarded loop runs zero iterations
+265	47	+	-	the workspace allocation: MtxAlloc(negative) returns nil and ThrBlockMatrixMultiplicationT2 allocates its own workspace when mem is nil (if not Assigned(mem) then actBlk := MtxMallocAlign(...)), so the result is identical - measured at n=40/pnl=8 and n=192/pnl=16
